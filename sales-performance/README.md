@@ -1,6 +1,6 @@
 # Sales Performance Dashboard
 
-**By Yadav Manoj, Senior Power BI Developer**
+**By Manoj Yadav, Senior Power BI Developer**
 
 Four-page executive sales dashboard in Power BI, built on a star-schema model with DAX. MTD, QTD and YTD switch with synced filters.
 
