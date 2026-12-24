@@ -1,6 +1,6 @@
 # Power BI Portfolio
 
-**Yadav Manoj, Senior Power BI Developer**
+**Manoj Yadav, Senior Power BI Developer**
 
 Six Power BI dashboards for sales, finance, port operations, supply chain, HR and e-commerce. Each has four pages, a star-schema data model, DAX measures and an MTD, QTD and YTD switch with synced filters.
 
