@@ -1,0 +1,521 @@
+// Financial Reporting: 129 DAX measures, grouped by display folder
+
+// ===== Selection =====
+
+[Sel Year] =
+    SELECTEDVALUE('Year Select'[Year], 2026)
+
+[Prev Year] =
+    [Sel Year] - 1
+
+[Sel Month] =
+    SELECTEDVALUE('Month Select'[MonthNo], 11)
+
+[Sel Period] =
+    SELECTEDVALUE('Period'[Period], "YTD")
+
+[Start Month] =
+    VAR m = [Sel Month] RETURN SWITCH([Sel Period], "MTD", m, "QTD", INT((m - 1) / 3) * 3 + 1, 1)
+
+[Sel Month Name] =
+    FORMAT(DATE([Sel Year], [Sel Month], 1), "mmm")
+
+[Period Short] =
+    [Sel Period] & " " & [Sel Month Name] & " " & [Sel Year]
+
+[Axis Is Forecast] =
+    [Sel Year] = 2026 && SELECTEDVALUE('Date'[MonthNo]) = 12
+
+[Axis In Period] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN m >= [Start Month] && m <= [Sel Month]
+
+[Header 1] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='20' viewBox='0 0 640 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#6B7A72' xml:space='preserve'><tspan font-weight='600' fill='#13261D'>P&amp;L summary</tspan>  ·  Group P&amp;L and cash  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 2] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='20' viewBox='0 0 640 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#6B7A72' xml:space='preserve'><tspan font-weight='600' fill='#13261D'>Budget vs actual</tspan>  ·  Group P&amp;L and cash  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 3] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='20' viewBox='0 0 640 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#6B7A72' xml:space='preserve'><tspan font-weight='600' fill='#13261D'>Cash flow</tspan>  ·  Group P&amp;L and cash  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 4] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='20' viewBox='0 0 640 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#6B7A72' xml:space='preserve'><tspan font-weight='600' fill='#13261D'>Cost centres</tspan>  ·  Group P&amp;L and cash  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Base =====
+
+[Act Base] =
+    SUM(FactPL[Actual])
+
+[Bud Base] =
+    SUM(FactPL[Budget])
+
+[Net Cash Base] =
+    SUM(FactCash[Operating]) + SUM(FactCash[CapitalSpend]) + SUM(FactCash[DebtRepayment]) + SUM(FactCash[Dividends])
+
+// ===== KPI =====
+
+[Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1)
+
+[Revenue Budget] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1)
+
+[Revenue PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1)
+
+[Gross Profit] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 2)
+
+[Gross Profit Budget] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 2)
+
+[Gross Profit PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 2)
+
+[EBITDA] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7)
+
+[EBITDA Budget] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7)
+
+[EBITDA PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7)
+
+[Net Profit] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 10)
+
+[Net Profit Budget] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 10)
+
+[Net Profit PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 10)
+
+[Revenue vs Budget %] =
+    DIVIDE([Revenue] - [Revenue Budget], [Revenue Budget])
+
+[Revenue YoY %] =
+    DIVIDE([Revenue] - [Revenue PY], [Revenue PY])
+
+[Gross Margin %] =
+    DIVIDE([Gross Profit], [Revenue])
+
+[Gross Margin Budget %] =
+    DIVIDE([Gross Profit Budget], [Revenue Budget])
+
+[EBITDA Margin %] =
+    DIVIDE([EBITDA], [Revenue])
+
+[EBITDA Variance] =
+    [EBITDA] - [EBITDA Budget]
+
+[Net Margin %] =
+    DIVIDE([Net Profit], [Revenue])
+
+[Cash Opening] =
+    VAR y = [Sel Year] VAR s = [Start Month] RETURN CALCULATE(SUM(CashOpening[Opening]), CashOpening[Year] = y) + CALCULATE([Net Cash Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] < s)
+
+[Cash Balance] =
+    VAR y = [Sel Year] VAR e = [Sel Month] RETURN CALCULATE(SUM(CashOpening[Opening]), CashOpening[Year] = y) + CALCULATE([Net Cash Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= e)
+
+[Revenue Selected] =
+    [Revenue]
+
+// ===== KPI cards (SVG) =====
+
+[Card Revenue] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[MonthIndex] = i))
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR dt = FORMAT([Revenue vs Budget %], "+0.0%;-0.0%;+0.0%")
+    VAR ok = [Revenue vs Budget %] >= 0
+    VAR nt = "vs budget " & (VAR _v = [Revenue Budget] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+    VAR c = IF(ok, "#1E8E5A", "#C2412D")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#14614A' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#6B7A72'>REVENUE</text><rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#6B7A72'>" & nt & "</text><path d='M" & pts & " L266,100 L190,100 Z' fill='#14614A' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#14614A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#14614A'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Gross Margin] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN DIVIDE(CALCULATE([Act Base], REMOVEFILTERS('Date'), REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 2, 'Date'[MonthIndex] = i), CALCULATE([Act Base], REMOVEFILTERS('Date'), REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[MonthIndex] = i)))
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR dt = FORMAT(ROUND(([Gross Margin %] - [Gross Margin Budget %]) * 100, 1), "+0.0;-0.0;0.0") & " pts"
+    VAR ok = ROUND([Gross Margin %] - [Gross Margin Budget %], 3) >= 0
+    VAR nt = "Budget " & FORMAT([Gross Margin Budget %], "0.0%")
+    VAR c = IF(ok, "#1E8E5A", "#C2412D")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#2F9E7A' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#6B7A72'>GROSS MARGIN</text><rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#6B7A72'>" & nt & "</text><path d='M" & pts & " L266,100 L190,100 Z' fill='#2F9E7A' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#2F9E7A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#2F9E7A'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card EBITDA] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7, 'Date'[MonthIndex] = i))
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR dt = FORMAT(DIVIDE([EBITDA Variance], [EBITDA Budget]), "+0.0%;-0.0%;+0.0%")
+    VAR ok = [EBITDA Variance] >= 0
+    VAR nt = FORMAT([EBITDA Margin %], "0.0%") & " margin"
+    VAR c = IF(ok, "#1E8E5A", "#C2412D")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#C9A227' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#6B7A72'>EBITDA</text><rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#6B7A72'>" & nt & "</text><path d='M" & pts & " L266,100 L190,100 Z' fill='#C9A227' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#C9A227' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#C9A227'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Net Profit] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 10, 'Date'[MonthIndex] = i))
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR dt = FORMAT(DIVIDE([Net Profit] - [Net Profit PY], [Net Profit PY]), "+0.0%;-0.0%;+0.0%")
+    VAR ok = [Net Profit] >= [Net Profit PY]
+    VAR nt = "vs PY · " & FORMAT([Net Margin %], "0.0%") & " margin"
+    VAR c = IF(ok, "#1E8E5A", "#C2412D")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#5B7FA6' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#6B7A72'>NET PROFIT</text><rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#6B7A72'>" & nt & "</text><path d='M" & pts & " L266,100 L190,100 Z' fill='#5B7FA6' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#5B7FA6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#5B7FA6'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Cash] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN VAR yy = 2022 + INT((i - 1) / 12) VAR mm = MOD(i - 1, 12) + 1 RETURN CALCULATE(SUM(CashOpening[Opening]), CashOpening[Year] = yy) + CALCULATE([Net Cash Base], REMOVEFILTERS('Date'), 'Date'[Year] = yy, 'Date'[MonthNo] <= mm))
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR dt = VAR c = [Cash Balance] - [Cash Opening] RETURN IF(c >= 0, "+", "") & (VAR _v = c VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+    VAR ok = [Cash Balance] >= [Cash Opening]
+    VAR nt = "End of " & [Sel Month Name] & " " & [Sel Year]
+    VAR c = IF(ok, "#1E8E5A", "#C2412D")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#B5523B' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#6B7A72'>CASH BALANCE</text><rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#6B7A72'>" & nt & "</text><path d='M" & pts & " L266,100 L190,100 Z' fill='#B5523B' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#B5523B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#B5523B'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== P&L statement =====
+
+[PL Actual] =
+    VAR f = SELECTEDVALUE('PL Line'[AFrom]) VAR t = SELECTEDVALUE('PL Line'[ATo])
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= f, 'Account'[AccountId] <= t)
+
+[PL Budget] =
+    VAR f = SELECTEDVALUE('PL Line'[AFrom]) VAR t = SELECTEDVALUE('PL Line'[ATo])
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= f, 'Account'[AccountId] <= t)
+
+[PL Prior Year] =
+    VAR f = SELECTEDVALUE('PL Line'[AFrom]) VAR t = SELECTEDVALUE('PL Line'[ATo])
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Act Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] >= f, 'Account'[AccountId] <= t)
+
+[PL Variance] =
+    ROUND([PL Actual] - [PL Budget], 0)
+
+[PL Variance %] =
+    DIVIDE([PL Variance], ABS([PL Budget]))
+
+[PL YoY %] =
+    ROUND(DIVIDE(ABS([PL Actual]) - ABS([PL Prior Year]), ABS([PL Prior Year])), 3)
+
+[PL Row Shade] =
+    SWITCH(SELECTEDVALUE('PL Line'[Kind]), "key", "#EAF3EE", "sub", "#F6F9F7", "#FFFFFF")
+
+[PL Clear] =
+    "#FFFFFF00"
+
+[PL Ink Detail] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" RETURN IF(b, "#FFFFFF00", "#13261D")
+
+[PL Ink Total] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" RETURN IF(b, "#0E3B2E", "#FFFFFF00")
+
+[PL Variance Color Detail] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" RETURN IF(b, "#FFFFFF00", IF([PL Variance] >= 0, "#1E8E5A", "#C2412D"))
+
+[PL Variance Color Total] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" RETURN IF(b, IF([PL Variance] >= 0, "#1E8E5A", "#C2412D"), "#FFFFFF00")
+
+[PL YoY Color Detail] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" VAR cost = [PL Actual] < 0 VAR g = IF(cost, [PL YoY %] <= 0, [PL YoY %] >= 0) RETURN IF(b, "#FFFFFF00", IF(g, "#1E8E5A", "#C2412D"))
+
+[PL YoY Color Total] =
+    VAR b = SELECTEDVALUE('PL Line'[Kind]) <> "ind" VAR cost = [PL Actual] < 0 VAR g = IF(cost, [PL YoY %] <= 0, [PL YoY %] >= 0) RETURN IF(b, IF(g, "#1E8E5A", "#C2412D"), "#FFFFFF00")
+
+[PL Var Pill] =
+    VAR x = [PL Variance %]
+    VAR c = SWITCH(TRUE(), x >= 0, "#1E8E5A", x >= -0.03, "#8F6C0E", "#C2412D") VAR f = SWITCH(TRUE(), x >= 0, "#1E8E5A", x >= -0.03, "#C9A227", "#C2412D")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='22' viewBox='0 0 64 22' font-family='Segoe UI, Arial, sans-serif'>" & "<rect x='4' y='1' width='56' height='20' rx='10' fill='" & f & "' fill-opacity='.17'/><text x='32' y='15.2' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & FORMAT(x, "+0.0%;-0.0%;0.0%") & "</text></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[PL Pill Spacer] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='22' viewBox='0 0 64 22' font-family='Segoe UI, Arial, sans-serif'>" & "</svg>" RETURN IF(NOT ISBLANK([PL Actual]), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+// ===== Monthly =====
+
+[Revenue Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y)
+
+[Revenue Budget Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE([Bud Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y)
+
+[Revenue PY Monthly] =
+    VAR y = [Sel Year] - 1 RETURN CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y)
+
+[Revenue Bar Color] =
+    SWITCH(TRUE(), [Axis Is Forecast], "#C9DBD3", [Axis In Period], "#14614A", "#B9D0C9")
+
+[Revenue PY Bar Color] =
+    IF([Axis In Period], "#D5DBD7", "#EDF0EE")
+
+[Revenue Callout] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN SWITCH(TRUE(), m = [Sel Month], (VAR _v = [Revenue Monthly] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))), [Axis Is Forecast], "Forecast")
+
+[Revenue Axis Max] =
+    VAR mx = MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Revenue Monthly]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Revenue Budget Monthly])) * 1.08 VAR raw = mx / 4 VAR p = POWER(10, INT(LOG10(raw))) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN CEILING(mx, st)
+
+[EBITDA Margin All] =
+    VAR y = [Sel Year] RETURN DIVIDE(CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7, 'Date'[Year] = y), CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y))
+
+[EBITDA Margin Actual] =
+    IF(NOT [Axis Is Forecast], [EBITDA Margin All])
+
+[EBITDA Margin Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [EBITDA Margin All])
+
+[EBITDA Margin Budget] =
+    VAR y = [Sel Year] RETURN DIVIDE(CALCULATE([Bud Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7, 'Date'[Year] = y), CALCULATE([Bud Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y))
+
+[EBITDA Margin PY] =
+    VAR y = [Sel Year] - 1 RETURN DIVIDE(CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 7, 'Date'[Year] = y), CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] >= 1, 'Account'[AccountId] <= 1, 'Date'[Year] = y))
+
+[EBITDA Margin Axis Min] =
+    FLOOR(MINX({MINX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin All]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin Budget]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin PY])}, [Value]) - 0.02, 0.01)
+
+[EBITDA Margin Axis Max] =
+    VAR lo = [EBITDA Margin Axis Min] VAR hi = MAXX({MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin Budget]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [EBITDA Margin PY])}, [Value]) RETURN lo + CEILING(hi - lo + 0.005, 0.02)
+
+[Cum Revenue All] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) RETURN CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= m)
+
+[Cum Revenue Actual] =
+    IF(NOT [Axis Is Forecast], [Cum Revenue All])
+
+[Cum Revenue Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Cum Revenue All])
+
+[Cum Revenue Budget] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) RETURN CALCULATE([Bud Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= m)
+
+[Cum Revenue PY] =
+    VAR y = [Sel Year] - 1 VAR m = MAX('Date'[MonthNo]) RETURN CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= m)
+
+[Cum Revenue Axis Max] =
+    VAR y = [Sel Year] VAR mx = MAX(MAX(CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y), CALCULATE([Bud Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y)), CALCULATE([Act Base], REMOVEFILTERS('Account'), 'Account'[AccountId] = 1, REMOVEFILTERS('Date'), 'Date'[Year] = y - 1)) * 1.05 VAR raw = mx / 4 VAR p = POWER(10, INT(LOG10(raw))) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN CEILING(mx, st)
+
+// ===== Donuts =====
+
+[BU Donut Art] =
+    VAR T = ADDCOLUMNS(ALL('Business Unit'), "@i", 'Business Unit'[BUId], "@n", 'Business Unit'[Short Name], "@c", 'Business Unit'[Color], "@v", [Revenue], "@on", CONTAINS(VALUES('Business Unit'[BUId]), 'Business Unit'[BUId], 'Business Unit'[BUId]))
+    VAR tot = SUMX(T, [@v])
+    VAR items = CONCATENATEX(T, VAR y0 = 135 - 72 - 6 + ([@i] - 1) * 48 RETURN "<g opacity='" & IF([@on], "1", ".35") & "'><rect x='198' y='" & FORMAT(y0 - 10, "0") & "' width='10' height='10' rx='3' fill='" & [@c] & "'/><text x='216' y='" & FORMAT(y0, "0") & "' font-size='12' fill='#13261D'>" & [@n] & "</text><text x='216' y='" & FORMAT(y0 + 18, "0") & "' font-size='15' font-weight='600' fill='#13261D'>" & FORMAT(DIVIDE([@v], tot), "0.0%") & "</text><text x='268' y='" & FORMAT(y0 + 18, "0") & "' font-size='11' fill='#6B7A72'>" & (VAR _v = [@v] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text></g>", "", [@i], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='350' height='270' viewBox='0 0 350 270' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='97' y='134' text-anchor='middle' font-size='17' font-weight='600' fill='#13261D'>" & (VAR _v = tot VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text><text x='97' y='154' text-anchor='middle' font-size='11.5' fill='#6B7A72'>Group revenue</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Operating Cost] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN -CALCULATE([Act Base], KEEPFILTERS('Account'[AccountId] >= 3 && 'Account'[AccountId] <= 7), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Cost Donut Art] =
+    VAR T = ADDCOLUMNS(FILTER(ALL('Account'), 'Account'[AccountId] >= 3 && 'Account'[AccountId] <= 7), "@i", 'Account'[AccountId] - 2, "@n", 'Account'[Account], "@c", SWITCH('Account'[AccountId], 3, "#14614A", 4, "#C9A227", 5, "#5B7FA6", 6, "#2F9E7A", "#B5523B"), "@v", [Operating Cost], "@on", TRUE())
+    VAR tot = SUMX(T, [@v])
+    VAR items = CONCATENATEX(T, VAR y0 = 136 - 94 - 6 + ([@i] - 1) * 47 RETURN "<g opacity='" & IF([@on], "1", ".35") & "'><rect x='418' y='" & FORMAT(y0 - 10, "0") & "' width='10' height='10' rx='3' fill='" & [@c] & "'/><text x='436' y='" & FORMAT(y0, "0") & "' font-size='12' fill='#13261D'>" & [@n] & "</text><text x='436' y='" & FORMAT(y0 + 18, "0") & "' font-size='15' font-weight='600' fill='#13261D'>" & FORMAT(DIVIDE([@v], tot), "0.0%") & "</text><text x='488' y='" & FORMAT(y0 + 18, "0") & "' font-size='11' fill='#6B7A72'>" & (VAR _v = [@v] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text></g>", "", [@i], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='272' viewBox='0 0 700 272' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='209' y='135' text-anchor='middle' font-size='20' font-weight='600' fill='#13261D'>" & (VAR _v = tot VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text><text x='209' y='155' text-anchor='middle' font-size='11.5' fill='#6B7A72'>Operating cost</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== EBITDA bridge =====
+
+[Bridge Value] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN SWITCH(SELECTEDVALUE('Bridge Step'[StepNo]), 1, [EBITDA Budget], 2, ([Revenue] - [Revenue Budget]) * [Gross Margin Budget %], 3, [Revenue] * ([Gross Margin %] - [Gross Margin Budget %]),
+    	4, CALCULATE([Act Base] - [Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] = 3), 5, CALCULATE([Act Base] - [Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] = 4), 6, CALCULATE([Act Base] - [Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] = 5), 7, CALCULATE([Act Base] - [Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] = 6), 8, CALCULATE([Act Base] - [Bud Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, REMOVEFILTERS('Account'), 'Account'[AccountId] = 7), 9, [EBITDA])
+
+[Bridge End] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) RETURN IF(k = 9, [Bridge Value], SUMX(FILTER(ALL('Bridge Step'), 'Bridge Step'[StepNo] <= k), [Bridge Value]))
+
+[Bridge Base] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(k = 1 || k = 9, 0, MIN(e, e - v))
+
+[Bridge Total] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(k = 1 || k = 9, v)
+
+[Bridge Increase] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(NOT (k = 1 || k = 9) && v >= 0, v)
+
+[Bridge Decrease] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(NOT (k = 1 || k = 9) && v < 0, -v)
+
+[Bridge Top] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(k = 1 || k = 9, v, MAX(e, e - v))
+
+[Bridge Label] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(k = 1 || k = 9, "", IF(v >= 0, "+", "")) & (VAR _v = v VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+
+[Bridge Label Color] =
+    VAR k = SELECTEDVALUE('Bridge Step'[StepNo]) VAR v = [Bridge Value] VAR e = [Bridge End] RETURN IF(k = 1 || k = 9, "#13261D", IF(v >= 0, "#1E8E5A", "#C2412D"))
+
+[Bridge Axis Max] =
+    VAR T = ADDCOLUMNS(ALL('Bridge Step'), "@v", [Bridge Value]) VAR mx = MAXX(T, VAR k = 'Bridge Step'[StepNo] RETURN IF(k = 9, [@v], SUMX(FILTER(T, 'Bridge Step'[StepNo] <= k), [@v]))) * 1.06 VAR raw = mx / 4 VAR p = POWER(10, INT(LOG10(raw))) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN CEILING(mx, st)
+
+[EBITDA Variance Color] =
+    IF([EBITDA Variance] >= 0, "#1E8E5A", "#C2412D")
+
+[EBITDA Variance Label] =
+    IF([EBITDA Variance] >= 0, "+", "") & (VAR _v = [EBITDA Variance] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+
+// ===== Cash flow =====
+
+[Cash Bridge Value] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] VAR k = SELECTEDVALUE('Cash Step'[StepNo])
+    RETURN SWITCH(k, 1, [Cash Opening], 6, [Cash Balance], CALCULATE(SWITCH(k, 2, SUM(FactCash[Operating]), 3, SUM(FactCash[CapitalSpend]), 4, SUM(FactCash[DebtRepayment]), 5, SUM(FactCash[Dividends])), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e))
+
+[Cash Bridge End] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) RETURN IF(k = 6, [Cash Bridge Value], SUMX(FILTER(ALL('Cash Step'), 'Cash Step'[StepNo] <= k), [Cash Bridge Value]))
+
+[Cash Bridge Base] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(k = 1 || k = 6, 0, MIN(e, e - v))
+
+[Cash Bridge Total] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(k = 1 || k = 6, v)
+
+[Cash Bridge Increase] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(NOT (k = 1 || k = 6) && v >= 0, v)
+
+[Cash Bridge Decrease] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(NOT (k = 1 || k = 6) && v < 0, -v)
+
+[Cash Bridge Top] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(k = 1 || k = 6, v, MAX(e, e - v))
+
+[Cash Bridge Label] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(k = 1 || k = 6, "", IF(v >= 0, "+", "")) & (VAR _v = v VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+
+[Cash Bridge Label Color] =
+    VAR k = SELECTEDVALUE('Cash Step'[StepNo]) VAR v = [Cash Bridge Value] VAR e = [Cash Bridge End] RETURN IF(k = 1 || k = 6, "#13261D", IF(v >= 0, "#1E8E5A", "#C2412D"))
+
+[Cash Bridge Axis Max] =
+    VAR T = ADDCOLUMNS(ALL('Cash Step'), "@v", [Cash Bridge Value]) VAR mx = MAXX(T, VAR k = 'Cash Step'[StepNo] RETURN IF(k = 6, [@v], SUMX(FILTER(T, 'Cash Step'[StepNo] <= k), [@v]))) * 1.06 VAR raw = mx / 4 VAR p = POWER(10, INT(LOG10(raw))) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN CEILING(mx, st)
+
+[Cash Balance All] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) RETURN CALCULATE(SUM(CashOpening[Opening]), CashOpening[Year] = y) + CALCULATE([Net Cash Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= m)
+
+[Cash Balance Actual] =
+    IF(NOT [Axis Is Forecast], [Cash Balance All])
+
+[Cash Balance Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Cash Balance All])
+
+[Cash Balance PY] =
+    VAR y = [Sel Year] - 1 VAR m = MAX('Date'[MonthNo]) RETURN CALCULATE(SUM(CashOpening[Opening]), CashOpening[Year] = y) + CALCULATE([Net Cash Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] <= m)
+
+[Cash Balance Axis Max] =
+    VAR mx = MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Cash Balance All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Cash Balance PY])) * 1.05 VAR raw = mx / 4 VAR p = POWER(10, INT(LOG10(raw))) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN CEILING(mx, st)
+
+[Minimum Cash] =
+    IF(ISFILTERED('Business Unit'), SUM('Business Unit'[MinCash]), 4000000)
+
+[Minimum Cash Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = 11, "Minimum cash " & (VAR _v = [Minimum Cash] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))))
+
+[Net Cash Flow] =
+    VAR y = [Sel Year] RETURN CALCULATE([Net Cash Base], 'Date'[Year] = y)
+
+[Net Cash Flow Label] =
+    VAR v = [Net Cash Flow] RETURN IF([Axis Is Forecast], "Forecast", (VAR _v = v VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))))
+
+[Net Cash Flow Color] =
+    VAR v = [Net Cash Flow] VAR live = [Axis In Period] && NOT [Axis Is Forecast] RETURN IF(v >= 0, IF(live, "#14614A", "#B9D0C9"), IF(live, "#C2412D", "#EDC6C0"))
+
+[Net Cash Flow Label Color] =
+    VAR v = [Net Cash Flow] RETURN IF([Axis Is Forecast], "#6B7A72", IF(v >= 0, "#14614A", "#C2412D"))
+
+[Operating Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE(SUM(FactCash[Operating]), 'Date'[Year] = y)
+
+[Capital Spend Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE(SUM(FactCash[CapitalSpend]), 'Date'[Year] = y)
+
+[Debt Repayment Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE(SUM(FactCash[DebtRepayment]), 'Date'[Year] = y)
+
+[Dividends Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE(SUM(FactCash[Dividends]), 'Date'[Year] = y)
+
+// ===== Cost centres =====
+
+[CC Actual] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactCostCentre[Actual]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[CC Budget] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactCostCentre[Budget]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[CC % of Budget] =
+    DIVIDE([CC Actual], [CC Budget])
+
+[CC Color] =
+    VAR a = [CC % of Budget] RETURN SWITCH(TRUE(), a <= 1, "#1E8E5A", a <= 1.05, "#C9A227", "#C2412D")
+
+[CC Text Color] =
+    VAR a = [CC % of Budget] RETURN SWITCH(TRUE(), a <= 1, "#1E8E5A", a <= 1.05, "#8F6C0E", "#C2412D")
+
+[CC Bullet] =
+    VAR a = [CC Actual] VAR b = [CC Budget]
+    VAR mx = MAXX(ALL('Cost Centre'), MAX([CC Actual], [CC Budget])) * 1.03
+    VAR xa = FORMAT(DIVIDE(a, mx) * 520, "0.0") VAR xb = FORMAT(DIVIDE(b, mx) * 520, "0.0")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='36' viewBox='0 0 700 36' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='88' y='22' text-anchor='end' font-size='12' fill='#13261D'>" & SELECTEDVALUE('Cost Centre'[Cost Centre]) & "</text><rect x='98' y='5' width='" & xb & "' height='26' rx='4' fill='#EAF0EC'/><rect x='98' y='12' width='" & xa & "' height='12' rx='3' fill='" & [CC Color] & "'/><rect x='" & FORMAT(98 + DIVIDE(b, mx) * 520 - 1.1, "0.0") & "' y='3' width='2.2' height='30' fill='#13261D'/><text x='656' y='22' font-size='12' font-weight='600' fill='" & [CC Text Color] & "'>" & FORMAT([CC % of Budget], "0%") & "</text></svg>"
+    RETURN IF(b > 0, "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[CC Month Variance %] =
+    VAR y = [Sel Year] RETURN IF(NOT [Axis Is Forecast], CALCULATE(DIVIDE(SUM(FactCostCentre[Actual]), SUM(FactCostCentre[Budget])) - 1, 'Date'[Year] = y))
+
+[CC Heat Text] =
+    VAR r = ROUND([CC Month Variance %], 2) RETURN IF([Axis Is Forecast], "", FORMAT(r, "+0%;-0%;0%"))
+
+[CC Heat Color] =
+    VAR x = [CC Month Variance %] VAR t = MIN(ABS(x) / 0.1, 1) VAR over = x > 0
+    VAR R = ROUND(255 + (IF(over, 194, 30) - 255) * t, 0) VAR Gr = ROUND(255 + (IF(over, 65, 142) - 255) * t, 0) VAR B = ROUND(255 + (IF(over, 45, 90) - 255) * t, 0)
+    RETURN IF([Axis Is Forecast], "#FFFFFF", "rgb(" & R & "," & Gr & "," & B & ")")
+
+[CC Heat Ink] =
+    IF(ABS([CC Month Variance %]) > 0.064, "#FFFFFF", "#13261D")
