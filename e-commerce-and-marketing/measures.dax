@@ -1,0 +1,527 @@
+// E-commerce and Marketing: 125 DAX measures, grouped by display folder
+
+// ===== Selection =====
+
+[Sel Year] =
+    SELECTEDVALUE('Year Select'[Year], 2026)
+
+[Prev Year] =
+    [Sel Year] - 1
+
+[Sel Month] =
+    SELECTEDVALUE('Month Select'[MonthNo], 11)
+
+[Sel Period] =
+    SELECTEDVALUE('Period'[Period], "YTD")
+
+[Start Month] =
+    VAR m = [Sel Month] RETURN SWITCH([Sel Period], "MTD", m, "QTD", INT((m - 1) / 3) * 3 + 1, 1)
+
+[Period Short] =
+    [Sel Period] & " " & FORMAT(DATE([Sel Year], [Sel Month], 1), "mmm") & " " & [Sel Year]
+
+[Axis Is Forecast] =
+    [Sel Year] = 2026 && SELECTEDVALUE('Date'[MonthNo]) = 12
+
+[Axis In Period] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN m >= [Start Month] && m <= [Sel Month]
+
+[Channel On] =
+    VAR c = SELECTEDVALUE(Channel[ChannelId]) RETURN CONTAINS(VALUES('Channel Select'[No]), 'Channel Select'[No], c)
+
+[Channel Color] =
+    IF([Channel On], SELECTEDVALUE(Channel[Color]), SELECTEDVALUE(Channel[Dim Color]))
+
+[Channel Ink] =
+    IF(ISINSCOPE(Channel[Channel]) && NOT [Channel On], "#615E73", "#EEEBFB")
+
+[ROAS Legend] =
+    "ROAS " & [Sel Year]
+
+[ROAS PY Legend] =
+    "ROAS " & [Prev Year]
+
+[Header 1] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#9C96BC' xml:space='preserve'><tspan font-weight='600' fill='#EEEBFB'>Revenue and orders</tspan>  ·  Online store performance  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 2] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#9C96BC' xml:space='preserve'><tspan font-weight='600' fill='#EEEBFB'>Marketing channels</tspan>  ·  Online store performance  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 3] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#9C96BC' xml:space='preserve'><tspan font-weight='600' fill='#EEEBFB'>Funnel and conversion</tspan>  ·  Online store performance  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 4] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#9C96BC' xml:space='preserve'><tspan font-weight='600' fill='#EEEBFB'>Customer retention</tspan>  ·  Online store performance  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Base =====
+
+[Rev Base] =
+    SUM(FactSales[Revenue])
+
+[Orders Base] =
+    SUM(FactTraffic[Orders])
+
+[Sessions Base] =
+    SUM(FactTraffic[Sessions])
+
+[Spend Base] =
+    SUM(FactMarketing[Spend])
+
+[New Cust Base] =
+    SUM(FactMarketing[NewCustomers])
+
+[New Rev Base] =
+    SUM(FactMarketing[NewRevenue])
+
+[Paid Rev Base] =
+    CALCULATE(SUM(FactSales[Revenue]), KEEPFILTERS(Channel[Paid] = 1))
+
+// ===== KPI =====
+
+[Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Revenue PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Orders] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Orders PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Sessions] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Sessions Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Sessions PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Sessions Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Marketing Spend] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Spend Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Marketing Spend PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Spend Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Paid Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Paid Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Paid Revenue PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Paid Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Conversion Rate] =
+    DIVIDE([Orders], [Sessions])
+
+[Average Order Value] =
+    DIVIDE([Revenue], [Orders])
+
+[ROAS] =
+    DIVIDE([Paid Revenue], [Marketing Spend])
+
+[Conversion Rate PY] =
+    DIVIDE([Orders PY], [Sessions PY])
+
+[Average Order Value PY] =
+    DIVIDE([Revenue PY], [Orders PY])
+
+[ROAS PY] =
+    DIVIDE([Paid Revenue PY], [Marketing Spend PY])
+
+[Revenue YoY %] =
+    DIVIDE([Revenue] - [Revenue PY], [Revenue PY])
+
+[Conversion Card] =
+    FORMAT([Conversion Rate] * 100, "0.00")
+
+[ROAS Card] =
+    VAR r = [ROAS] RETURN IF(ISBLANK(r), "n/a", FORMAT(r, "0.00"))
+
+// ===== KPI cards (SVG) =====
+
+[Card Revenue] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR g = DIVIDE([Revenue] - [Revenue PY], [Revenue PY])
+    VAR dt = FORMAT(g, "+0.0%;-0.0%;+0.0%")
+    VAR nt = "vs PY " & (VAR _v = [Revenue PY] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0")))
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#9C96BC", g >= 0, "#4ADE80", "#FB7185")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L266,100 L190,100 Z' fill='#A855F7' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#A855F7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#A855F7'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#A855F7' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#9C96BC'>REVENUE</text>" & "" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#9C96BC'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Orders] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR g = DIVIDE([Orders] - [Orders PY], [Orders PY])
+    VAR dt = FORMAT(g, "+0.0%;-0.0%;+0.0%")
+    VAR nt = "PY " & (VAR _v = [Orders PY] RETURN SWITCH(TRUE(), _v >= 999950, FORMAT(_v / 1e6, "0.00") & "M", _v >= 1e4, FORMAT(_v / 1e3, "0.0") & "K", FORMAT(_v, "#,0")))
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#9C96BC", g >= 0, "#4ADE80", "#FB7185")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L266,100 L190,100 Z' fill='#EC4899' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#EC4899' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#EC4899'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#EC4899' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#9C96BC'>ORDERS</text>" & "" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#9C96BC'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Conversion] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN DIVIDE(CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Sessions Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR g = ROUND(([Conversion Rate] - [Conversion Rate PY]) * 100, 1)
+    VAR dt = FORMAT(g, "+0.0;-0.0;+0.0") & " pts"
+    VAR nt = (VAR _v = [Sessions] RETURN SWITCH(TRUE(), _v >= 999950, FORMAT(_v / 1e6, "0.00") & "M", _v >= 1e4, FORMAT(_v / 1e3, "0.0") & "K", FORMAT(_v, "#,0"))) & " sessions"
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#9C96BC", g >= 0, "#4ADE80", "#FB7185")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L266,100 L190,100 Z' fill='#A3E635' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#A3E635' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#A3E635'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#A3E635' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#9C96BC'>CONVERSION RATE</text>" & "<text x='" & FORMAT(17 + (LEN([Conversion Card]) - 1) * 14 + 9, "0.0") & "' y='68' font-size='14' font-weight='500' fill='#9C96BC'>" & IF([Conversion Card] = "n/a", "", "%") & "</text>" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#9C96BC'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card AOV] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN DIVIDE(CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR g = DIVIDE([Average Order Value] - [Average Order Value PY], [Average Order Value PY])
+    VAR dt = FORMAT(g, "+0.0%;-0.0%;+0.0%")
+    VAR nt = "PY " & FORMAT([Average Order Value PY], "$0.00")
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#9C96BC", g >= 0, "#4ADE80", "#FB7185")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L266,100 L190,100 Z' fill='#22D3EE' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#22D3EE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#22D3EE'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#22D3EE' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#9C96BC'>AVERAGE ORDER VALUE</text>" & "" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#9C96BC'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card ROAS] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN DIVIDE(CALCULATE([Paid Rev Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Spend Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(T, "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR ly = FORMAT(MAXX(FILTER(P, [Value] = 7), [@y]), "0.0")
+    VAR g = DIVIDE([ROAS] - [ROAS PY], [ROAS PY])
+    VAR dt = IF(ISBLANK([ROAS]), "n/a", FORMAT(g, "+0.0%;-0.0%;+0.0%"))
+    VAR nt = IF(ISBLANK([ROAS]), "No ad spend", "Spend " & (VAR _v = [Marketing Spend] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))))
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#9C96BC", g >= 0, "#4ADE80", "#FB7185")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L266,100 L190,100 Z' fill='#FBBF24' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#FBBF24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='266' cy='" & ly & "' r='2.8' fill='#FBBF24'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#FBBF24' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#9C96BC'>RETURN ON AD SPEND</text>" & "<text x='" & FORMAT(17 + (LEN([ROAS Card]) - 1) * 14 + 9, "0.0") & "' y='68' font-size='14' font-weight='500' fill='#9C96BC'>" & IF([ROAS Card] = "n/a", "", "x") & "</text>" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.15'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#9C96BC'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Revenue and orders =====
+
+[Bar Value] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR y = [Sel Year] - IF(k = 1, 1, 0)
+    RETURN IF(k < 3, CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = m, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Bar Prior] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 1 && live, [Bar Value])
+
+[Bar Prior Outside] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 1 && NOT live, [Bar Value])
+
+[Bar Actual] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && live && NOT fc, [Bar Value])
+
+[Bar Actual Outside] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && NOT live && NOT fc, [Bar Value])
+
+[Bar Forecast] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && fc, [Bar Value])
+
+[Bar Top] =
+    COALESCE([Bar Value], 0)
+
+[Bar Label] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) RETURN IF(k = 2 && m = [Sel Month], (VAR _v = [Bar Value] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))), "")
+
+[Bar Axis Max] =
+    VAR mx = MAXX(ALL('Month Bar'), [Bar Value]) * 1.08 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Month Labels] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR mx = [Bar Axis Max]
+    VAR x0 = IF(mx >= 3000000 && MOD(mx, 1000000) = 0, -18, -9) VAR st = (767 - x0) / 12
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='786' height='20' viewBox='0 0 786 20' font-family='Segoe UI, Arial, sans-serif'>" & CONCATENATEX(GENERATESERIES(1, 12, 1), VAR isOn = [Value] >= s && [Value] <= e RETURN "<text x='" & FORMAT(x0 + ([Value] - 0.5) * st, "0.0") & "' y='14' text-anchor='middle' font-size='11.5' font-weight='" & IF(isOn, "600", "400") & "' fill='" & IF(isOn, "#EEEBFB", "#9C96BC") & "'>" & FORMAT(DATE(2026, [Value], 1), "mmm") & "</text>", "", [Value], ASC) & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Channel Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Channel Revenue Bar] =
+    VAR x = [Channel Revenue] VAR mx = MAXX(ALL(Channel), [Channel Revenue]) * 1.04 VAR isOn = [Channel On]
+    VAR w = MAX(DIVIDE(x, mx) * 406, 3)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='580' height='44' viewBox='0 0 580 44' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(isOn, "1", ".3") & "'><text x='102' y='26' text-anchor='end' font-size='11.5' fill='#EEEBFB'>" & SELECTEDVALUE(Channel[Channel]) & "</text><rect x='112' y='10' width='406' height='24' rx='5' fill='#221E3E'/><rect x='112' y='10' width='" & FORMAT(w, "0.0") & "' height='24' rx='5' fill='" & SELECTEDVALUE(Channel[Color]) & "'/><text x='" & FORMAT(112 + w + 9, "0.0") & "' y='26' font-size='11.5' font-weight='600' fill='#EEEBFB'>" & (VAR _v = x VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Category Donut Art] =
+    VAR T = ADDCOLUMNS(ALL('Product'[Category], 'Product'[CategoryNo], 'Product'[Category Color]), "@v", [Revenue])
+    VAR tot = SUMX(T, [@v])
+    VAR items = CONCATENATEX(T, VAR y0 = 138 - 98 + ('Product'[CategoryNo] - 1) * 46 RETURN "<rect x='479' y='" & FORMAT(y0 - 10, "0") & "' width='10' height='10' rx='3' fill='" & 'Product'[Category Color] & "'/><text x='497' y='" & FORMAT(y0, "0") & "' font-size='12' fill='#EEEBFB'>" & 'Product'[Category] & "</text><text x='497' y='" & FORMAT(y0 + 18, "0") & "' font-size='15' font-weight='600' fill='#EEEBFB'>" & FORMAT(DIVIDE([@v], tot), "0%") & "</text><text x='539' y='" & FORMAT(y0 + 18, "0") & "' font-size='11' fill='#9C96BC'>" & (VAR _v = [@v] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text>", "", 'Product'[CategoryNo], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='828' height='276' viewBox='0 0 828 276' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='256' y='136' text-anchor='middle' font-size='20' font-weight='600' fill='#EEEBFB'>" & (VAR _v = tot VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))) & "</text><text x='256' y='157' text-anchor='middle' font-size='11.5' fill='#9C96BC'>Revenue</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Units] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactSales[Units]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Product Rank] =
+    IF(ISINSCOPE('Product'[Product]) && NOT ISBLANK([Revenue]), RANKX(ALLSELECTED('Product'), [Revenue]))
+
+[Top Units] =
+    VAR r = [Product Rank] RETURN IF(NOT ISBLANK(r) && r <= 7, [Units])
+
+[Top Rank] =
+    VAR r = [Product Rank] RETURN IF(NOT ISBLANK(r) && r <= 7, r)
+
+[Top Revenue] =
+    VAR r = [Product Rank] RETURN IF(NOT ISBLANK(r) && r <= 7, [Revenue])
+
+[Top Pill] =
+    VAR r = [Product Rank] VAR x = [Revenue YoY %]
+    VAR c = SWITCH(TRUE(), x >= 0, "#4ADE80", x >= -0.05, "#FBBF24", "#FB7185")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='24' viewBox='0 0 64 24' font-family='Segoe UI, Arial, sans-serif'><rect x='10' y='0.5' width='54' height='20' rx='10' fill='" & c & "' fill-opacity='.17'/><text x='37' y='14.7' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & FORMAT(x, "+0.0%;-0.0%;0.0%") & "</text></svg>"
+    RETURN IF(NOT ISBLANK(r) && r <= 7, "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+// ===== Marketing channels =====
+
+[Ch Sessions] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([Sessions Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([Sessions Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch Orders] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch Conversion] =
+    DIVIDE([Ch Orders], [Ch Sessions])
+
+[Ch Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch Paid Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([Paid Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([Paid Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch Spend] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([Spend Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([Spend Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch New Customers] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN IF(ISINSCOPE(Channel[Channel]), CALCULATE([New Cust Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE([New Cust Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Ch ROAS] =
+    IF([Ch Spend] > 0, DIVIDE([Ch Paid Revenue], [Ch Spend]))
+
+[Ch CAC] =
+    IF([Ch Spend] > 0, DIVIDE([Ch Spend], [Ch New Customers]))
+
+[Ch Name] =
+    VAR isRow = ISINSCOPE(Channel[Channel])
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='150' height='24' viewBox='0 0 150 24' font-family='Segoe UI, Arial, sans-serif'>" & IF(isRow, "<g opacity='" & IF([Channel On], "1", ".35") & "'><circle cx='4' cy='10.5' r='4' fill='" & SELECTEDVALUE(Channel[Color]) & "'/><text x='15' y='14.7' font-size='12.5' fill='#EEEBFB'>" & SELECTEDVALUE(Channel[Channel]) & "</text></g>", "<text x='0' y='14.7' font-size='12.5' font-weight='600' fill='#EEEBFB'>Total</text>") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Ch Spend Text] =
+    IF([Ch Spend] > 0, (VAR _v = [Ch Spend] VAR _a = ABS(_v) RETURN SWITCH(TRUE(), _a >= 9.995e6, FORMAT(_v / 1e6, "$0.0") & "M", _a >= 999500, FORMAT(_v / 1e6, "$0.00") & "M", _a >= 99950, FORMAT(_v / 1e3, "$0") & "K", _a >= 1e3, FORMAT(_v / 1e3, "$0.0") & "K", FORMAT(_v, "$0"))), "n/a")
+
+[Ch CAC Text] =
+    IF(ISINSCOPE(Channel[Channel]), IF([Ch Spend] > 0, FORMAT([Ch CAC], "$0"), "n/a"), "")
+
+[Ch Spend Ink] =
+    IF([Ch Spend] > 0, [Channel Ink], IF([Channel On], "#9C96BC", "#4B4764"))
+
+[Ch ROAS Pill] =
+    VAR x = [Ch ROAS] VAR c = SWITCH(TRUE(), x >= 4, "#4ADE80", x >= 2.5, "#FBBF24", "#FB7185") VAR isRow = ISINSCOPE(Channel[Channel]) VAR isOn = NOT isRow || [Channel On]
+    VAR a = "<svg xmlns='http://www.w3.org/2000/svg' width='150' height='24' viewBox='0 0 150 24' font-family='Segoe UI, Arial, sans-serif'><rect x='96' y='0.5' width='54' height='20' rx='10' fill='" & c & "' fill-opacity='.17'/><text x='123' y='14.7' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & FORMAT(x, "0.0") & "x" & "</text></svg>"
+    VAR b = "<svg xmlns='http://www.w3.org/2000/svg' width='150' height='24' viewBox='0 0 150 24' font-family='Segoe UI, Arial, sans-serif'><text x='150' y='14.7' text-anchor='end' font-size='12.5' font-weight='" & IF(isRow, "400", "600") & "' fill='" & IF(isRow, "#9C96BC", "#EEEBFB") & "'>" & IF(ISBLANK(x), "n/a", FORMAT(x, "0.0") & "x") & "</text></svg>"
+    VAR v = IF(isRow && NOT ISBLANK(x), a, b)
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(IF(isOn, v, SUBSTITUTE(v, "viewBox", "opacity='.35' viewBox")), "%", "%25"), "#", "%23")
+
+[Bubble Spend] =
+    IF([Ch Spend] > 0, [Ch Spend])
+
+[Bubble Revenue] =
+    IF([Ch Spend] > 0, [Ch Revenue])
+
+[Bubble X Max] =
+    VAR mx = MAXX(ALL(Channel), [Ch Spend]) * 1.2 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Bubble Y Max] =
+    CEILING(MAXX(ALL(Channel), [Ch ROAS]) * 1.18, 4)
+
+[ROAS All] =
+    VAR y = [Sel Year] RETURN DIVIDE(CALCULATE([Paid Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Spend Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[ROAS Actual] =
+    IF(NOT [Axis Is Forecast], [ROAS All])
+
+[ROAS Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [ROAS All])
+
+[ROAS Prior Year] =
+    VAR y = [Sel Year] - 1 RETURN DIVIDE(CALCULATE([Paid Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Spend Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[ROAS Target] =
+    4
+
+[ROAS Target Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = 12, "Target 4x", "")
+
+[ROAS Axis Min] =
+    VAR lo = MIN(MIN(COALESCE(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [ROAS All]), 4), COALESCE(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [ROAS Prior Year]), 4)), 4) RETURN MAX(FLOOR(lo - 1, 1), 0)
+
+[ROAS Axis Max] =
+    VAR lo = [ROAS Axis Min] VAR mx = (MAX(MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [ROAS All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [ROAS Prior Year])), 4) - lo) * 1.1 RETURN lo + (VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1))
+
+// ===== Funnel and conversion =====
+
+[Stage Value] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SWITCH(k, 1, [Sessions Base], 2, SUM(FactTraffic[ProductViews]), 3, SUM(FactTraffic[AddedToCart]), 4, SUM(FactTraffic[Checkout]), 5, [Orders Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Stage Previous] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) RETURN IF(k > 1, CALCULATE([Stage Value], REMOVEFILTERS('Funnel Stage'), 'Funnel Stage'[StageNo] = k - 1))
+
+[Stage Step %] =
+    DIVIDE([Stage Value], [Stage Previous])
+
+[Funnel Row] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) VAR x = [Stage Value] VAR mx = CALCULATE([Stage Value], REMOVEFILTERS('Funnel Stage'), 'Funnel Stage'[StageNo] = 1)
+    VAR w = MAX(30, DIVIDE(x, mx) * 479) VAR t = (VAR _v = x RETURN SWITCH(TRUE(), _v >= 999950, FORMAT(_v / 1e6, "0.00") & "M", _v >= 1e4, FORMAT(_v / 1e3, "0.0") & "K", FORMAT(_v, "#,0"))) VAR fit = w > LEN(t) * 7.6 + 14
+    VAR c = SWITCH(k, 1, "#A855F7", 2, "#B952E0", 3, "#CA4FC8", 4, "#DB4BB1", 5, "#EC4899")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='607' height='54' viewBox='0 0 607 54' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='108' y='31' text-anchor='end' font-size='11.5' fill='#EEEBFB'>" & SELECTEDVALUE('Funnel Stage'[Stage]) & "</text><rect x='" & FORMAT(357.5 - w / 2, "0.0") & "' y='3' width='" & FORMAT(w, "0.0") & "' height='48' rx='6' fill='" & c & "'/><text x='" & IF(fit, "357.5", FORMAT(357.5 + w / 2 + 8, "0.0")) & "' y='31.5' text-anchor='" & IF(fit, "middle", "start") & "' font-size='12' font-weight='600' fill='" & IF(fit, "#FFFFFF", "#EEEBFB") & "'>" & t & "</text><text x='597' y='31' text-anchor='end' font-size='10.5' fill='#9C96BC'>" & IF(k > 1, FORMAT([Stage Step %], "0%"), "") & "</text></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Conv All] =
+    VAR y = [Sel Year] RETURN DIVIDE(CALCULATE([Orders Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Sessions Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Conv Actual] =
+    IF(NOT [Axis Is Forecast], [Conv All])
+
+[Conv Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Conv All])
+
+[Conv Prior Year] =
+    VAR y = [Sel Year] - 1 RETURN DIVIDE(CALCULATE([Orders Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))), CALCULATE([Sessions Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))))
+
+[Conv Axis Min] =
+    FLOOR(MIN(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Conv All]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Conv Prior Year])) - 0.002, 0.001)
+
+[Conv Axis Max] =
+    VAR lo = [Conv Axis Min] VAR mx = (MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Conv All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Conv Prior Year])) - lo) * 1.1 RETURN lo + (VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1))
+
+[Device Color] =
+    SELECTEDVALUE(Device[Color])
+
+[Device Label] =
+    FORMAT([Conversion Rate], "0.00%")
+
+[Device Axis Max] =
+    VAR mx = MAXX(ALL(Device), [Conversion Rate]) * 1.12 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Device Session Share] =
+    DIVIDE([Sessions], CALCULATE([Sessions], REMOVEFILTERS(Device)))
+
+[Heat Conversion] =
+    VAR x = [Ch Conversion]
+    VAR A = ADDCOLUMNS(CROSSJOIN(ALL(Channel), ALL(Device)), "@c", [Ch Conversion]) VAR lo = MINX(A, [@c]) VAR hi = MAXX(A, [@c])
+    VAR t = DIVIDE(x - lo, hi - lo)
+    VAR rgb = "rgb(" & ROUND(28 + 140 * t, 0) & "," & ROUND(24 + 61 * t, 0) & "," & ROUND(54 + 193 * t, 0) & ")"
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='224' height='41' viewBox='0 0 224 41' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF([Channel On], "1", ".25") & "'><rect width='224' height='41' rx='5' fill='" & rgb & "'/><text x='112' y='24.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & IF(t > 0.55, "#FFFFFF", "#EEEBFB") & "'>" & FORMAT(x, "0.00%") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+// ===== Customer retention =====
+
+[Cohort Customers] =
+    CALCULATE(SUM(FactCohort[Customers]), KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))
+
+[Retention %] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month] VAR c = SELECTEDVALUE(Cohort[CohortIndex]) VAR k = SELECTEDVALUE('Months Since'[No])
+    RETURN IF(c > sel - 9 && c + k <= sel, DIVIDE([Cohort Customers], CALCULATE([Cohort Customers], REMOVEFILTERS('Months Since'), 'Months Since'[No] = 0)))
+
+[Retention Cell] =
+    VAR x = [Retention %] VAR t = MAX(0, MIN(1, (x - 0.12) / 0.28))
+    VAR rgb = "rgb(" & ROUND(28 + 140 * t, 0) & "," & ROUND(24 + 61 * t, 0) & "," & ROUND(54 + 193 * t, 0) & ")"
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='81' height='64' viewBox='0 0 81 64' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & "1" & "'><rect width='81' height='64' rx='5' fill='" & rgb & "'/><text x='40.5' y='36' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & IF(t > 0.55, "#FFFFFF", "#EEEBFB") & "'>" & FORMAT(x, "0%") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Returning Revenue] =
+    VAR y = [Sel Year] VAR v = CALCULATE([Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) - CALCULATE([New Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) RETURN IF([Axis In Period], v)
+
+[New Revenue] =
+    VAR y = [Sel Year] VAR v = CALCULATE([New Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) RETURN IF([Axis In Period], v)
+
+[Returning Revenue Outside] =
+    VAR y = [Sel Year] VAR v = CALCULATE([Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) - CALCULATE([New Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) RETURN IF(NOT [Axis In Period], v)
+
+[New Revenue Outside] =
+    VAR y = [Sel Year] VAR v = CALCULATE([New Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId]))) RETURN IF(NOT [Axis In Period], v)
+
+[Stack Axis Max] =
+    VAR y = [Sel Year] VAR mx = MAXX(ALL('Date'[MonthNo], 'Date'[Month]), CALCULATE([Rev Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Channel Select'[No]), Channel[ChannelId])))) * 1.08 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Cohort Labels] =
+    VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='62' height='606' viewBox='0 0 62 606' font-family='Segoe UI, Arial, sans-serif'>" & CONCATENATEX(GENERATESERIES(0, 8, 1), "<text x='56' y='" & FORMAT(39.5 + [Value] * 66, "0.0") & "' text-anchor='end' font-size='11.5' fill='#9C96BC'>" & FORMAT(DATE(2022, sel - 8 + [Value], 1), "mmm yy") & "</text>", "", [Value], ASC) & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Heat Labels] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='108' height='266' viewBox='0 0 108 266' font-family='Segoe UI, Arial, sans-serif'>" & CONCATENATEX(ALL(Channel), VAR c = Channel[ChannelId] RETURN "<text x='102' y='" & FORMAT(28.5 + (c - 1) * 43, "0.0") & "' text-anchor='end' font-size='11.5' fill='#9C96BC' opacity='" & IF(CONTAINS(VALUES('Channel Select'[No]), 'Channel Select'[No], c), "1", ".35") & "'>" & Channel[Channel] & "</text>", "", Channel[ChannelId], ASC) & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Lifetime Value] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE([Rev Base], [Orders Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e) * SELECTEDVALUE(Channel[Orders Per Customer])
+
+[Lifetime Value Bar] =
+    VAR x = [Lifetime Value] VAR mx = MAXX(ALL(Channel), [Lifetime Value]) * 1.04 VAR isOn = [Channel On]
+    VAR w = MAX(DIVIDE(x, mx) * 424, 3)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='570' height='44' viewBox='0 0 570 44' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(isOn, "1", ".3") & "'><text x='80' y='26' text-anchor='end' font-size='11.5' fill='#EEEBFB'>" & SELECTEDVALUE(Channel[Short Name]) & "</text><rect x='90' y='10' width='424' height='24' rx='5' fill='#221E3E'/><rect x='90' y='10' width='" & FORMAT(w, "0.0") & "' height='24' rx='5' fill='" & SELECTEDVALUE(Channel[Color]) & "'/><text x='" & FORMAT(90 + w + 9, "0.0") & "' y='26' font-size='11.5' font-weight='600' fill='#EEEBFB'>" & FORMAT(x, "$0") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[ROAS Forecast Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='116' height='245' viewBox='0 0 116 245' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='116' height='245' fill='#1D1937'/><text x='110' y='14' text-anchor='end' font-size='10.5' fill='#9C96BC'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Conv Forecast Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='62' height='248' viewBox='0 0 62 248' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='62' height='248' fill='#1D1937'/><text x='56' y='14' text-anchor='end' font-size='10.5' fill='#9C96BC'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[No Spend Note] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='420' height='24' viewBox='0 0 420 24' font-family='Segoe UI, Arial, sans-serif'>" & IF([ROAS] > 0, "", "<text x='210' y='16' text-anchor='middle' font-size='13' fill='#9C96BC'>No ad spend for this selection</text>") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header Line 596] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='596' height='10' viewBox='0 0 596 10' font-family='Segoe UI, Arial, sans-serif'>" & "<rect y='5' width='596' height='1' fill='#2C2748'/></svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header Line 800] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='800' height='10' viewBox='0 0 800 10' font-family='Segoe UI, Arial, sans-serif'>" & "<rect y='5' width='800' height='1' fill='#2C2748'/></svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
