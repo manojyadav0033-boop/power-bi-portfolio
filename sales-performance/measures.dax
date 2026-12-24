@@ -1,0 +1,434 @@
+// Sales Performance: 126 DAX measures, grouped by display folder
+
+// ===== Selection =====
+
+[Sel Year] =
+    SELECTEDVALUE('Date'[Year], 2026)
+
+[Sel Month] =
+    SELECTEDVALUE('Month Select'[MonthNo], 11)
+
+[Sel Period] =
+    SELECTEDVALUE('Period'[Period], "YTD")
+
+[Start Month] =
+    VAR m = [Sel Month] RETURN SWITCH([Sel Period], "MTD", m, "QTD", INT((m - 1) / 3) * 3 + 1, 1)
+
+[Subtitle] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, FORMAT(DATE(y, e, 1), "mmm"), FORMAT(DATE(y, s, 1), "mmm") & " to " & FORMAT(DATE(y, e, 1), "mmm"))
+    RETURN "·  Global sales  ·  " & rng & " " & y & "  ·  Sample data"
+
+[Prev Year] =
+    [Sel Year] - 1
+
+// ===== Base =====
+
+[Rev Base] =
+    SUM(FactSales[Revenue])
+
+[GP Base] =
+    SUMX(FactSales, FactSales[Revenue] * RELATED('Product'[Margin]))
+
+[Orders Base] =
+    SUM(FactRegionMonth[Orders])
+
+[Target Base] =
+    SUM(FactRegionMonth[Target])
+
+[Rep Rev Base] =
+    SUM(FactRep[Revenue])
+
+// ===== KPI =====
+
+[Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Revenue PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Revenue YoY %] =
+    DIVIDE([Revenue] - [Revenue PY], [Revenue PY])
+
+[Gross Profit] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([GP Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Gross Profit PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([GP Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Gross Margin %] =
+    DIVIDE([Gross Profit], [Revenue])
+
+[Gross Margin PY %] =
+    DIVIDE([Gross Profit PY], [Revenue PY])
+
+[Orders] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Orders PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Orders YoY %] =
+    DIVIDE([Orders] - [Orders PY], [Orders PY])
+
+[Avg Order Value] =
+    DIVIDE([Revenue], [Orders])
+
+[Avg Order Value PY] =
+    DIVIDE([Revenue PY], [Orders PY])
+
+[Avg Order Value YoY %] =
+    DIVIDE([Avg Order Value] - [Avg Order Value PY], [Avg Order Value PY])
+
+[Target] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Target Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Target Attainment %] =
+    DIVIDE([Revenue], [Target])
+
+[Target Gap] =
+    [Revenue] - [Target]
+
+// ===== KPI Text =====
+
+[Gross Margin Delta Text] =
+    FORMAT(([Gross Margin %] - [Gross Margin PY %]) * 100, "+0.0;-0.0;0.0") & " pts"
+
+[Revenue Note] =
+    VAR x = [Revenue PY] RETURN "vs " & FORMAT(x, SWITCH(TRUE(), ABS(x) >= 1e7, "$#,0,,.0\M", ABS(x) >= 1e6, "$#,0,,.00\M", ABS(x) >= 1e5, "$#,0,\K", "$#,0,.0\K")) & " PY"
+
+[Gross Margin Note] =
+    VAR x = [Gross Profit] RETURN FORMAT(x, SWITCH(TRUE(), ABS(x) >= 1e7, "$#,0,,.0\M", ABS(x) >= 1e6, "$#,0,,.00\M", ABS(x) >= 1e5, "$#,0,\K", "$#,0,.0\K")) & " profit"
+
+[Orders Note] =
+    "PY " & FORMAT([Orders PY], "#,0")
+
+[AOV Note] =
+    VAR x = [Avg Order Value PY] RETURN "PY " & FORMAT(x, SWITCH(TRUE(), ABS(x) >= 1e5, "$#,0,\K", ABS(x) >= 1e3, "$#,0,.0\K", "$#,0"))
+
+[Attainment Note] =
+    VAR x = [Target Gap] RETURN "Gap " & FORMAT(x, SWITCH(TRUE(), ABS(x) >= 1e7, "$#,0,,.0\M;-$#,0,,.0\M", ABS(x) >= 1e6, "$#,0,,.00\M;-$#,0,,.00\M", ABS(x) >= 1e5, "$#,0,\K;-$#,0,\K", "$#,0,.0\K;-$#,0,.0\K"))
+
+[Revenue Delta Text] =
+    FORMAT([Revenue YoY %], "+0.0%;-0.0%;0.0%")
+
+[Orders Delta Text] =
+    FORMAT([Orders YoY %], "+0.0%;-0.0%;0.0%")
+
+[AOV Delta Text] =
+    FORMAT([Avg Order Value YoY %], "+0.0%;-0.0%;0.0%")
+
+[Attainment Status] =
+    VAR a = [Target Attainment %] RETURN IF(a >= 1, "On target", IF(a >= 0.95, "Close", "Behind"))
+
+// ===== KPI Colors =====
+
+[Revenue Delta Color] =
+    IF([Revenue YoY %] >= 0, "#34D399", "#F87171")
+
+[Revenue Delta Bg] =
+    IF([Revenue YoY %] >= 0, "#163A3A", "#40222E")
+
+[Margin Delta Color] =
+    IF([Gross Margin %] >= [Gross Margin PY %], "#34D399", "#F87171")
+
+[Margin Delta Bg] =
+    IF([Gross Margin %] >= [Gross Margin PY %], "#163A3A", "#40222E")
+
+[Orders Delta Color] =
+    IF([Orders YoY %] >= 0, "#34D399", "#F87171")
+
+[Orders Delta Bg] =
+    IF([Orders YoY %] >= 0, "#163A3A", "#40222E")
+
+[AOV Delta Color] =
+    IF([Avg Order Value YoY %] >= 0, "#34D399", "#F87171")
+
+[AOV Delta Bg] =
+    IF([Avg Order Value YoY %] >= 0, "#163A3A", "#40222E")
+
+[Attainment Color] =
+    VAR a = [Target Attainment %] RETURN IF(a >= 1, "#34D399", IF(a >= 0.95, "#FBBF24", "#F87171"))
+
+[Attainment Bg] =
+    VAR a = [Target Attainment %] RETURN IF(a >= 1, "#163A3A", IF(a >= 0.95, "#3D3418", "#40222E"))
+
+// ===== Sparklines =====
+
+[Spark Revenue] =
+    VAR i = SELECTEDVALUE('Spark Axis'[Idx]) VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    RETURN IF(i > sel - 8 && i <= sel, CALCULATE([Rev Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i))
+
+[Spark Margin] =
+    VAR i = SELECTEDVALUE('Spark Axis'[Idx]) VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    RETURN IF(i > sel - 8 && i <= sel, CALCULATE(DIVIDE([GP Base], [Rev Base]), REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i))
+
+[Spark Orders] =
+    VAR i = SELECTEDVALUE('Spark Axis'[Idx]) VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    RETURN IF(i > sel - 8 && i <= sel, CALCULATE([Orders Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i))
+
+[Spark AOV] =
+    VAR i = SELECTEDVALUE('Spark Axis'[Idx]) VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    RETURN IF(i > sel - 8 && i <= sel, CALCULATE(DIVIDE([Rev Base], [Orders Base]), REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i))
+
+[Spark Attainment] =
+    VAR i = SELECTEDVALUE('Spark Axis'[Idx]) VAR sel = ([Sel Year] - 2022) * 12 + [Sel Month]
+    RETURN IF(i > sel - 8 && i <= sel, CALCULATE(DIVIDE([Rev Base], [Target Base]), REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i))
+
+// ===== Charts =====
+
+[Revenue Monthly] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo])
+    RETURN IF(y = 2026 && m > 11, BLANK(), CALCULATE([Rev Base], 'Date'[Year] = y))
+
+[Prior Year Monthly] =
+    VAR y = [Sel Year] - 1 RETURN CALCULATE([Rev Base], 'Date'[Year] = y)
+
+[Target Monthly] =
+    VAR y = [Sel Year] RETURN CALCULATE([Target Base], 'Date'[Year] = y)
+
+[Revenue Bar Color] =
+    VAR m = MAX('Date'[MonthNo]) VAR fc = [Sel Year] = 2026 && m > 11 VAR inP = m >= [Start Month] && m <= [Sel Month]
+    RETURN IF(fc, "#26385C", IF(inP, "#3D8BFF", "#2B4A80"))
+
+[Prior Year Bar Color] =
+    VAR m = MAX('Date'[MonthNo]) VAR inP = m >= [Start Month] && m <= [Sel Month]
+    RETURN IF(inP, "#743C50", "#4A2E42")
+
+[Revenue All Regions] =
+    CALCULATE([Revenue], REMOVEFILTERS(Region))
+
+[Donut Center Label] =
+    IF(ISFILTERED(Region[Region]), SELECTEDVALUE(Region[Region], "Selected regions"), "All regions")
+
+[Region Share %] =
+    DIVIDE([Revenue], CALCULATE([Revenue], REMOVEFILTERS(Region)))
+
+[Region Color] =
+    SELECTEDVALUE(Region[Color], "#64748B")
+
+[Region Legend Dot] =
+    IF(HASONEVALUE(Region[Region]), "■")
+
+[Revenue Callout] =
+    VAR m = MAX('Date'[MonthNo]) VAR e = [Sel Month]
+    RETURN IF(m >= e - 1 && m <= e, [Revenue Monthly])
+
+[Revenue Callout Text] =
+    VAR v = [Revenue Callout] RETURN IF(ISBLANK(v), "", IF(ABS(v) >= 1e6, FORMAT(v / 1e6, "$0.00") & "M", FORMAT(v / 1e3, "$0") & "K"))
+
+// ===== Product table =====
+
+[Product Dot] =
+    IF(HASONEVALUE('Product'[Product]), "●")
+
+[Product Color] =
+    SELECTEDVALUE('Product'[Color], "#E8EEF8")
+
+[Share] =
+    DIVIDE([Revenue], CALCULATE([Revenue], REMOVEFILTERS('Product')))
+
+[YoY] =
+    [Revenue YoY %]
+
+[Margin] =
+    [Gross Margin %]
+
+[YoY Color] =
+    IF([Revenue YoY %] >= 0, "#34D399", "#F87171")
+
+[Margin Pill Color] =
+    IF(HASONEVALUE('Product'[Product]), VAR m = [Gross Margin %] RETURN IF(m >= 0.4, "#34D399", IF(m >= 0.22, "#FBBF24", "#F87171")), "#E8EEF8")
+
+[Margin Pill Bg] =
+    IF(HASONEVALUE('Product'[Product]), VAR m = [Gross Margin %] RETURN IF(m >= 0.4, "#173F3A", IF(m >= 0.22, "#3D3418", "#40222E")), "#16213A")
+
+// ===== Pipeline =====
+
+[Won Deals] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN DIVIDE(CALCULATE([Rep Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), 11800)
+
+[Opportunities] =
+    VAR w = [Won Deals] RETURN SWITCH(SELECTEDVALUE('Pipeline Stage'[Stage]), "Leads", w / 0.15 / 0.58, "Qualified", w / 0.62 / 0.66 / 0.58, "Proposal", w / 0.62 / 0.66, "Negotiation", w / 0.62, "Won", w)
+
+[Pipeline Color] =
+    SWITCH(SELECTEDVALUE('Pipeline Stage'[Sort]), 1, "#3D8BFF", 2, "#3A9CF1", 3, "#35AEDD", 4, "#31C1CE", "#2DD4BF")
+
+// ===== Customers =====
+
+[Customer Revenue] =
+    SUMX(Customer, VAR r = Customer[RegionId] RETURN Customer[RegionShare] * CALCULATE([Revenue], Region[RegionId] = r))
+
+[Top Customer Revenue] =
+    VAR v = [Customer Revenue] VAR rk = RANKX(ALLSELECTED(Customer[Customer]), [Customer Revenue]) RETURN IF(rk <= 6, v)
+
+[Customer Region Color] =
+    MAXX(VALUES(Customer[RegionId]), LOOKUPVALUE(Region[Color], Region[RegionId], Customer[RegionId]))
+
+[Customer Label] =
+    VAR v = [Top Customer Revenue] RETURN IF(NOT ISBLANK(v), IF(ABS(v) >= 1e6, FORMAT(v / 1e6, "$0.00") & "M", FORMAT(v / 1e3, "$0") & "K"))
+
+[Cust Returning] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR inP = m >= [Start Month] && m <= [Sel Month] RETURN IF(inP, CALCULATE(SUM(FactRegionMonth[Customers]) - SUM(FactRegionMonth[NewCustomers]), 'Date'[Year] = y))
+
+[Cust New] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR inP = m >= [Start Month] && m <= [Sel Month] RETURN IF(inP, CALCULATE(SUM(FactRegionMonth[NewCustomers]), 'Date'[Year] = y))
+
+[Cust Returning Dim] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR inP = m >= [Start Month] && m <= [Sel Month] RETURN IF(NOT inP, CALCULATE(SUM(FactRegionMonth[Customers]) - SUM(FactRegionMonth[NewCustomers]), 'Date'[Year] = y))
+
+[Cust New Dim] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR inP = m >= [Start Month] && m <= [Sel Month] RETURN IF(NOT inP, CALCULATE(SUM(FactRegionMonth[NewCustomers]), 'Date'[Year] = y))
+
+[Segment Revenue] =
+    SUMX('Segment Share', VAR r = 'Segment Share'[RegionId] VAR s = 'Segment Share'[Share] RETURN s * CALCULATE([Revenue], Region[RegionId] = r))
+
+[Segment Share %] =
+    DIVIDE([Segment Revenue], CALCULATE([Segment Revenue], REMOVEFILTERS('Segment Share'[Segment])))
+
+[Top7 Customer Revenue] =
+    VAR v = [Customer Revenue] VAR rk = RANKX(ALLSELECTED(Customer[Customer]), [Customer Revenue]) RETURN IF(rk <= 7, v)
+
+[Customer Region] =
+    IF(HASONEVALUE(Customer[Customer]) && NOT ISBLANK([Top7 Customer Revenue]), LOOKUPVALUE(Region[RegionShort], Region[RegionId], SELECTEDVALUE(Customer[RegionId])))
+
+[Customer Dot] =
+    IF(HASONEVALUE(Customer[Customer]) && NOT ISBLANK([Top7 Customer Revenue]), "●")
+
+[Customer Segment] =
+    IF(HASONEVALUE(Customer[Customer]) && NOT ISBLANK([Top7 Customer Revenue]), SELECTEDVALUE(Customer[Segment]))
+
+[Customer YoY] =
+    IF(HASONEVALUE(Customer[Customer]) && NOT ISBLANK([Top7 Customer Revenue]), SELECTEDVALUE(Customer[Growth]))
+
+[Customer YoY Color] =
+    IF([Customer YoY] >= 0, "#34D399", "#F87171")
+
+[AOV Monthly] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) RETURN IF(y = 2026 && m > 11, BLANK(), DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y), CALCULATE([Orders Base], 'Date'[Year] = y)))
+
+[AOV Fcst] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) RETURN IF(y = 2026 && m >= 11, DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y), CALCULATE([Orders Base], 'Date'[Year] = y)))
+
+[AOV PY Monthly] =
+    VAR y = [Sel Year] - 1 RETURN DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y), CALCULATE([Orders Base], 'Date'[Year] = y))
+
+[AOV Axis Min] =
+    VAR y = [Sel Year] VAR mn = MINX(ALL('Date'[MonthNo]), MIN(DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y), CALCULATE([Orders Base], 'Date'[Year] = y)), DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y - 1), CALCULATE([Orders Base], 'Date'[Year] = y - 1)))) RETURN INT(mn * 0.95 / 100) * 100
+
+[AOV Axis Max] =
+    VAR y = [Sel Year] VAR mx = MAXX(ALL('Date'[MonthNo]), MAX(DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y), CALCULATE([Orders Base], 'Date'[Year] = y)), DIVIDE(CALCULATE([Rev Base], 'Date'[Year] = y - 1), CALCULATE([Orders Base], 'Date'[Year] = y - 1)))) RETURN (INT(mx / 100) + 2) * 100
+
+[Cust Axis Max] =
+    VAR y = [Sel Year] VAR mx = MAXX(ALL('Date'[MonthNo]), CALCULATE(SUM(FactRegionMonth[Customers]), 'Date'[Year] = y)) RETURN CEILING(mx / 500, 1) * 500
+
+// ===== Helpers =====
+
+[Money Text] =
+    VAR v = [Revenue] VAR a = ABS(v) RETURN SWITCH(TRUE(), ISBLANK(v), BLANK(), a >= 1e7, FORMAT(v / 1e6, "$0.0") & "M", a >= 1e6, FORMAT(v / 1e6, "$0.00") & "M", a >= 1e5, FORMAT(v / 1e3, "$0") & "K", a >= 1e3, FORMAT(v / 1e3, "$0.0") & "K", FORMAT(v, "$0"))
+
+// ===== Products & regions =====
+
+[Heat Color] =
+    VAR v = [Revenue]
+    VAR grid = CROSSJOIN(ALL(Region[RegionShort], Region[Sort]), ALL('Product'[Product], 'Product'[Sort]))
+    VAR mx = MAXX(grid, [Revenue]) VAR mn = MINX(grid, [Revenue])
+    VAR t = DIVIDE(v - mn, mx - mn)
+    VAR hx = "0123456789ABCDEF"
+    VAR r = ROUND(27 + 34 * t, 0) VAR g = ROUND(42 + 97 * t, 0) VAR b = ROUND(71 + 184 * t, 0)
+    RETURN "#" & MID(hx, INT(r / 16) + 1, 1) & MID(hx, MOD(r, 16) + 1, 1) & MID(hx, INT(g / 16) + 1, 1) & MID(hx, MOD(g, 16) + 1, 1) & MID(hx, INT(b / 16) + 1, 1) & MID(hx, MOD(b, 16) + 1, 1)
+
+[Prod Axis Max] =
+    MAXX(ALLSELECTED('Product'[Product], 'Product'[Sort]), MAX([Revenue], [Revenue PY])) * 1.04
+
+[Prod Track] =
+    IF(HASONEVALUE('Product'[Product]), [Prod Axis Max])
+
+[Prod Label] =
+    IF(HASONEVALUE('Product'[Product]), [Money Text] & "  " & FORMAT([Revenue YoY %], "+0%;-0%;0%"))
+
+[Prod PY Offset] =
+    IF(HASONEVALUE('Product'[Product]), [Revenue PY] - [Prod Axis Max] * 0.0025)
+
+[Prod PY Tick] =
+    IF(HASONEVALUE('Product'[Product]), [Prod Axis Max] * 0.005)
+
+[Margin Line] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR i = SELECTEDVALUE('Product'[Sort]) VAR mg = SELECTEDVALUE('Product'[Margin])
+    VAR rv = CALCULATE([Rev Base], 'Date'[Year] = y)
+    RETURN IF(NOT ISBLANK(rv) && NOT ISBLANK(i) && NOT (y = 2026 && m > 11), mg * (1 + 0.03 * SIN((m - 1) * 1.7 + (i - 1))))
+
+[Margin Fcst] =
+    VAR y = [Sel Year] VAR m = MAX('Date'[MonthNo]) VAR i = SELECTEDVALUE('Product'[Sort]) VAR mg = SELECTEDVALUE('Product'[Margin])
+    VAR rv = CALCULATE([Rev Base], 'Date'[Year] = y)
+    RETURN IF(NOT ISBLANK(rv) && NOT ISBLANK(i) && y = 2026 && m >= 11, mg * (1 + 0.03 * SIN((m - 1) * 1.7 + (i - 1))))
+
+[Prod Axis End] =
+    [Prod Axis Max] * 1.2
+
+// ===== Sales team =====
+
+[Rep Revenue] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN CALCULATE([Rep Rev Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Rep Target] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] RETURN CALCULATE(SUM(FactRep[Target]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+
+[Rep Attainment] =
+    DIVIDE([Rep Revenue], [Rep Target])
+
+[Rep Att Color] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), VAR a = [Rep Attainment] RETURN IF(a >= 1, "#34D399", IF(a >= 0.92, "#FBBF24", "#F87171")), "#E8EEF8")
+
+[Rep Att Bg] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), VAR a = [Rep Attainment] RETURN IF(a >= 1, "#173F3A", IF(a >= 0.92, "#3D3418", "#40222E")), "#16213A")
+
+[Rep Deals] =
+    ROUND(DIVIDE([Rep Revenue], 11800), 0)
+
+[Rep Win Rate] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), SELECTEDVALUE('Sales Rep'[WinRate]) * (1 + 0.04 * SIN([Sel Month] - 1 + SELECTEDVALUE('Sales Rep'[RepId]) - 1)))
+
+[Rep Rank] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), RANKX(ALLSELECTED('Sales Rep'[Rep]), [Rep Revenue]))
+
+[Rep Region] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), LOOKUPVALUE(Region[RegionShort], Region[RegionId], SELECTEDVALUE('Sales Rep'[RegionId])))
+
+[Rep Region Dot] =
+    IF(HASONEVALUE('Sales Rep'[Rep]), "●")
+
+[Rep Color] =
+    LOOKUPVALUE(Region[Color], Region[RegionId], SELECTEDVALUE('Sales Rep'[RegionId]))
+
+[Bullet Axis Max] =
+    MAXX(ALLSELECTED(Region[RegionShort], Region[Sort]), MAX([Revenue], [Target])) * 1.16
+
+[Bullet Track] =
+    IF(HASONEVALUE(Region[RegionShort]), [Target])
+
+[Bullet Revenue] =
+    IF(HASONEVALUE(Region[RegionShort]), [Revenue])
+
+[Bullet Color] =
+    IF([Target Attainment %] >= 0.995, "#34D399", "#FBBF24")
+
+[Bullet Offset] =
+    IF(HASONEVALUE(Region[RegionShort]), [Target] - [Bullet Axis Max] * 0.002)
+
+[Bullet Tick] =
+    IF(HASONEVALUE(Region[RegionShort]), [Bullet Axis Max] * 0.004)
+
+[Bullet Rest] =
+    IF(HASONEVALUE(Region[RegionShort]), [Bullet Axis Max] - [Target] - [Bullet Axis Max] * 0.002)
+
+[Bullet Label] =
+    IF(HASONEVALUE(Region[RegionShort]), FORMAT([Target Attainment %], "0%"))
