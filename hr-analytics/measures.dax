@@ -1,0 +1,542 @@
+// HR Analytics: 120 DAX measures, grouped by display folder
+
+// ===== Selection =====
+
+[Sel Year] =
+    SELECTEDVALUE('Year Select'[Year], 2026)
+
+[Prev Year] =
+    [Sel Year] - 1
+
+[Sel Month] =
+    SELECTEDVALUE('Month Select'[MonthNo], 11)
+
+[Sel Period] =
+    SELECTEDVALUE('Period'[Period], "YTD")
+
+[Start Month] =
+    VAR m = [Sel Month] RETURN SWITCH([Sel Period], "MTD", m, "QTD", INT((m - 1) / 3) * 3 + 1, 1)
+
+[Period Short] =
+    [Sel Period] & " " & FORMAT(DATE([Sel Year], [Sel Month], 1), "mmm") & " " & [Sel Year]
+
+[Axis Is Forecast] =
+    [Sel Year] = 2026 && SELECTEDVALUE('Date'[MonthNo]) = 12
+
+[Axis In Period] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN m >= [Start Month] && m <= [Sel Month]
+
+[Department On] =
+    VAR c = SELECTEDVALUE(Department[DepartmentId]) RETURN CONTAINS(VALUES('Department Select'[No]), 'Department Select'[No], c)
+
+[Department Ink] =
+    IF(ISINSCOPE(Department[Department]) && NOT [Department On], "#B6B9BC", "#2F3640")
+
+[Header 1] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#686D75' xml:space='preserve'><tspan font-weight='600' fill='#2F3640'>Headcount</tspan>  ·  People and workforce  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 2] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#686D75' xml:space='preserve'><tspan font-weight='600' fill='#2F3640'>Attrition</tspan>  ·  People and workforce  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 3] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#686D75' xml:space='preserve'><tspan font-weight='600' fill='#2F3640'>Hiring funnel</tspan>  ·  People and workforce  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header 4] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (Dec forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='700' height='20' viewBox='0 0 700 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14' font-size='12.5' fill='#686D75' xml:space='preserve'><tspan font-weight='600' fill='#2F3640'>Diversity &amp; tenure</tspan>  ·  People and workforce  ·  " & rng & "  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Base =====
+
+[Headcount Base] =
+    SUM(FactHeadcount[Headcount])
+
+[Plan Base] =
+    SUM(FactHeadcount[Plan])
+
+[Leavers Base] =
+    SUM(FactLeavers[Leavers])
+
+[Hires Base] =
+    SUM(FactHiring[Joined])
+
+[Accepted Base] =
+    SUM(FactHiring[Accepted])
+
+[Offered Base] =
+    SUM(FactHiring[Offered])
+
+[Days Base] =
+    SUM(FactHiring[DaysToHire])
+
+// ===== KPI =====
+
+[Headcount] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Headcount Plan] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE([Plan Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[New Hires] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Hires Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Leavers] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Leavers Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Attrition Rate] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] VAR n = e - s + 1
+    VAR T = CALCULATETABLE(VALUES('Date'[Date]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+    VAR l = CALCULATE(SUM(FactLeavers[Leavers]), REMOVEFILTERS('Date'), T, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) VAR a = CALCULATE(SUM(FactHeadcount[Headcount]), REMOVEFILTERS('Date'), T, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) / n
+    RETURN IF(a > 0, DIVIDE(l + 0, a) * 12 / n)
+
+[Time to Hire] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE([Days Base], [Hires Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Offer Acceptance] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE([Accepted Base], [Offered Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Headcount PY] =
+    VAR y = [Sel Year] - 1 VAR e = [Sel Month]
+    RETURN CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Headcount Plan PY] =
+    VAR y = [Sel Year] - 1 VAR e = [Sel Month]
+    RETURN CALCULATE([Plan Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[New Hires PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Hires Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Leavers PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Leavers Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Attrition Rate PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month] VAR n = e - s + 1
+    VAR T = CALCULATETABLE(VALUES('Date'[Date]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+    VAR l = CALCULATE(SUM(FactLeavers[Leavers]), REMOVEFILTERS('Date'), T, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) VAR a = CALCULATE(SUM(FactHeadcount[Headcount]), REMOVEFILTERS('Date'), T, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) / n
+    RETURN IF(a > 0, DIVIDE(l + 0, a) * 12 / n)
+
+[Time to Hire PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE([Days Base], [Hires Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Offer Acceptance PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE([Accepted Base], [Offered Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Attrition Card] =
+    FORMAT([Attrition Rate] * 100, "0.0")
+
+[Time to Hire Card] =
+    VAR r = [Time to Hire] RETURN IF(ISBLANK(r), "n/a", FORMAT(r, "0"))
+
+[Acceptance Card] =
+    VAR r = [Offer Acceptance] RETURN IF(ISBLANK(r), "n/a", FORMAT(r * 100, "0.0"))
+
+// ===== KPI cards (SVG) =====
+
+[Card Headcount] =
+    VAR sel = ([Sel Year] - 2021) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(FILTER(T, NOT ISBLANK([@v])), "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR lx = MAXX(P, [@x]) VAR ly = FORMAT(MAXX(FILTER(P, [@x] = lx), [@y]), "0.0")
+    VAR g = DIVIDE([Headcount] - [Headcount PY], [Headcount PY])
+    VAR dt = IF(ISBLANK(g), "n/a", FORMAT(g, "+0.0%;-0.0%;+0.0%"))
+    VAR nt = "Plan " & FORMAT([Headcount Plan], "#,0")
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#686D75", g >= 0, "#47806A", "#B5655F")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L" & FORMAT(lx, "0.0") & ",100 L" & FORMAT(MINX(P, [@x]), "0.0") & ",100 Z' fill='#5B768F' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#5B768F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='" & FORMAT(lx, "0.0") & "' cy='" & ly & "' r='2.8' fill='#5B768F'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#5B768F' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#686D75'>HEADCOUNT</text>" & "" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.14'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#686D75'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Hires] =
+    VAR sel = ([Sel Year] - 2021) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE([Hires Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(FILTER(T, NOT ISBLANK([@v])), "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR lx = MAXX(P, [@x]) VAR ly = FORMAT(MAXX(FILTER(P, [@x] = lx), [@y]), "0.0")
+    VAR g = DIVIDE([New Hires] - [New Hires PY], [New Hires PY])
+    VAR dt = IF(ISBLANK(g), "n/a", FORMAT(g, "+0.0%;-0.0%;+0.0%"))
+    VAR nt = "PY " & FORMAT([New Hires PY], "#,0")
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#686D75", g >= 0, "#47806A", "#B5655F")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L" & FORMAT(lx, "0.0") & ",100 L" & FORMAT(MINX(P, [@x]), "0.0") & ",100 Z' fill='#7FA08C' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#7FA08C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='" & FORMAT(lx, "0.0") & "' cy='" & ly & "' r='2.8' fill='#7FA08C'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#7FA08C' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#686D75'>NEW HIRES</text>" & "" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.14'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#686D75'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Attrition] =
+    VAR sel = ([Sel Year] - 2021) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN DIVIDE(CALCULATE([Leavers Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) + 0, CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) / 12))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(FILTER(T, NOT ISBLANK([@v])), "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR lx = MAXX(P, [@x]) VAR ly = FORMAT(MAXX(FILTER(P, [@x] = lx), [@y]), "0.0")
+    VAR g = ROUND(([Attrition Rate] - [Attrition Rate PY]) * 100, 1)
+    VAR dt = FORMAT(g, "+0.0;-0.0;+0.0") & " pts"
+    VAR nt = "Target 12%"
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#686D75", g <= 0, "#47806A", "#B5655F")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L" & FORMAT(lx, "0.0") & ",100 L" & FORMAT(MINX(P, [@x]), "0.0") & ",100 Z' fill='#B5655F' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#B5655F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='" & FORMAT(lx, "0.0") & "' cy='" & ly & "' r='2.8' fill='#B5655F'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#B5655F' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#686D75'>ATTRITION, ANNUALISED</text>" & "<text x='" & FORMAT(17 + LEN(SUBSTITUTE([Attrition Card], ".", "")) * 13.2 + IF(CONTAINSSTRING([Attrition Card], "."), 5, 0) + 5, "0.0") & "' y='68' font-size='14' font-weight='500' fill='#686D75'>" & IF([Attrition Card] = "n/a", "", "%") & "</text>" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.14'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#686D75'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Time] =
+    VAR sel = ([Sel Year] - 2021) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE(DIVIDE([Days Base], [Hires Base]), REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(FILTER(T, NOT ISBLANK([@v])), "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR lx = MAXX(P, [@x]) VAR ly = FORMAT(MAXX(FILTER(P, [@x] = lx), [@y]), "0.0")
+    VAR g = IF(NOT ISBLANK([Time to Hire]) && NOT ISBLANK([Time to Hire PY]), ROUND([Time to Hire] - [Time to Hire PY], 1))
+    VAR dt = IF(ISBLANK(g), "n/a", FORMAT(g, "+0.0;-0.0;+0.0") & " days")
+    VAR nt = "Target 30 days"
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#686D75", g <= 0, "#47806A", "#B5655F")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L" & FORMAT(lx, "0.0") & ",100 L" & FORMAT(MINX(P, [@x]), "0.0") & ",100 Z' fill='#CDAC7C' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#CDAC7C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='" & FORMAT(lx, "0.0") & "' cy='" & ly & "' r='2.8' fill='#CDAC7C'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#CDAC7C' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#686D75'>TIME TO HIRE</text>" & "<text x='" & FORMAT(17 + LEN(SUBSTITUTE([Time to Hire Card], ".", "")) * 13.2 + IF(CONTAINSSTRING([Time to Hire Card], "."), 5, 0) + 5, "0.0") & "' y='68' font-size='14' font-weight='500' fill='#686D75'>" & IF([Time to Hire Card] = "n/a", "", "days") & "</text>" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.14'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#686D75'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Card Acceptance] =
+    VAR sel = ([Sel Year] - 2021) * 12 + [Sel Month]
+    VAR T = ADDCOLUMNS(GENERATESERIES(0, 7, 1), "@v", VAR i = sel - 7 + [Value] RETURN CALCULATE(DIVIDE([Accepted Base], [Offered Base]), REMOVEFILTERS('Date'), 'Date'[MonthIndex] = i, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+    VAR has = COUNTROWS(FILTER(T, NOT ISBLANK([@v]))) > 1
+    VAR mn = MINX(T, [@v]) VAR rg = MAXX(T, [@v]) - mn
+    VAR P = ADDCOLUMNS(FILTER(T, NOT ISBLANK([@v])), "@x", 190 + [Value] * 76 / 7, "@y", 98 - DIVIDE([@v] - mn, rg, 0.5) * 20)
+    VAR pts = CONCATENATEX(P, FORMAT([@x], "0.0") & "," & FORMAT([@y], "0.0"), " L", [Value], ASC)
+    VAR lx = MAXX(P, [@x]) VAR ly = FORMAT(MAXX(FILTER(P, [@x] = lx), [@y]), "0.0")
+    VAR g = [Offer Acceptance] - 0.85
+    VAR dt = SWITCH(TRUE(), ISBLANK([Offer Acceptance]), "n/a", ROUND([Offer Acceptance], 3) >= 0.85, "Healthy", "Below 85%")
+    VAR nt = "Benchmark 85%"
+    VAR c = SWITCH(TRUE(), dt = "n/a", "#686D75", g >= 0, "#47806A", "#83642F")
+    VAR pw = LEN(dt) * 6.3 + 14
+    VAR spark = IF(has, "<path d='M" & pts & " L" & FORMAT(lx, "0.0") & ",100 L" & FORMAT(MINX(P, [@x]), "0.0") & ",100 Z' fill='#A9BCCB' fill-opacity='.14'/><path d='M" & pts & "' fill='none' stroke='#A9BCCB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/><circle cx='" & FORMAT(lx, "0.0") & "' cy='" & ly & "' r='2.8' fill='#A9BCCB'/>", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='286' height='110' viewBox='0 0 286 110' font-family='Segoe UI, Arial, sans-serif'>" & "<defs><clipPath id='c'><rect width='286' height='110' rx='12'/></clipPath></defs><rect width='4' height='110' fill='#A9BCCB' clip-path='url(#c)'/><text x='17' y='28' font-size='11.5' font-weight='600' letter-spacing='.4' fill='#686D75'>OFFER ACCEPTANCE</text>" & "<text x='" & FORMAT(17 + LEN(SUBSTITUTE([Acceptance Card], ".", "")) * 13.2 + IF(CONTAINSSTRING([Acceptance Card], "."), 5, 0) + 5, "0.0") & "' y='68' font-size='14' font-weight='500' fill='#686D75'>" & IF([Acceptance Card] = "n/a", "", "%") & "</text>" & "<rect x='17' y='81' width='" & FORMAT(pw, "0.0") & "' height='19' rx='9.5' fill='" & c & "' fill-opacity='.14'/><text x='" & FORMAT(17 + pw / 2, "0.0") & "' y='94.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & c & "'>" & dt & "</text><text x='" & FORMAT(17 + pw + 7, "0.0") & "' y='94.5' font-size='11' fill='#686D75'>" & nt & "</text>" & spark & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Headcount =====
+
+[Bar Value] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR y = [Sel Year] - IF(k = 1, 1, 0)
+    RETURN IF(k < 3, CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = m, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Bar Prior] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 1 && live, [Bar Value])
+
+[Bar Prior Outside] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 1 && NOT live, [Bar Value])
+
+[Bar Actual] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && live && NOT fc, [Bar Value])
+
+[Bar Actual Outside] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && NOT live && NOT fc, [Bar Value])
+
+[Bar Forecast] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR live = m >= [Start Month] && m <= [Sel Month] VAR fc = [Sel Year] = 2026 && m = 12 RETURN IF(k = 2 && fc, [Bar Value])
+
+[Plan Point] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR y = [Sel Year] RETURN IF(k = 2, CALCULATE([Plan Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = m, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Plan Line] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) VAR y = [Sel Year] VAR o = IF(k = 1, m - 1, m + 1) VAR a = CALCULATE([Plan Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = m, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) VAR b = CALCULATE([Plan Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = o, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+    RETURN IF(k = 2, a, IF(o >= 1 && o <= 12, a + (b - a) / 3))
+
+[Bar Top] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) RETURN IF(k = 2, MAX([Bar Value], [Plan Point]))
+
+[Bar Label] =
+    VAR k = SELECTEDVALUE('Month Bar'[Kind]) VAR m = SELECTEDVALUE('Month Bar'[MonthNo]) RETURN IF(k = 2 && m = [Sel Month], FORMAT([Bar Value], "#,0"), "")
+
+[Bar Axis Max] =
+    VAR mx = MAX(MAXX(ALL('Month Bar'), [Bar Value]), MAXX(ALL('Month Bar'), [Plan Point])) * 1.08 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Month Labels] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR mx = [Bar Axis Max]
+    VAR x0 = IF(mx >= 1000, -14.8, -24) VAR st = (776 - x0) / 12
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='773' height='20' viewBox='0 0 773 20' font-family='Segoe UI, Arial, sans-serif'>" & CONCATENATEX(GENERATESERIES(1, 12, 1), VAR isOn = [Value] >= s && [Value] <= e RETURN "<text x='" & FORMAT(x0 + ([Value] - 0.5) * st, "0.0") & "' y='14' text-anchor='middle' font-size='11.5' font-weight='" & IF(isOn, "600", "400") & "' fill='" & IF(isOn, "#2F3640", "#686D75") & "'>" & FORMAT(DATE(2026, [Value], 1), "mmm") & "</text>", "", [Value], ASC) & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Dept Headcount] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e)
+
+[Department Donut Art] =
+    VAR T = ADDCOLUMNS(ALL('Department'), "@v", COALESCE([Dept Headcount], 0))
+    VAR tot = SUMX(T, [@v])
+    VAR ring = CONCATENATEX(FILTER(T, [@v] > 0), VAR k = 'Department'[DepartmentId] VAR p = DIVIDE([@v], tot) * 100 RETURN "<circle cx='185' cy='141.5' r='72' fill='none' stroke='" & 'Department'[Color] & "' stroke-width='24' pathLength='100' stroke-dasharray='" & FORMAT(p - 0.35, "0.00") & " 200' stroke-dashoffset='" & FORMAT(-DIVIDE(SUMX(FILTER(T, 'Department'[DepartmentId] < k), [@v]), tot) * 100, "0.00") & "' transform='rotate(-90 185 141.5)' opacity='" & IF(CONTAINS(VALUES('Department Select'[No]), 'Department Select'[No], 'Department'[DepartmentId]), "1", ".25") & "'/>", "", 'Department'[DepartmentId], ASC)
+    VAR items = CONCATENATEX(T, VAR y0 = 29.3 + ('Department'[DepartmentId] - 1) * 42.5 RETURN "<g opacity='" & IF(CONTAINS(VALUES('Department Select'[No]), 'Department Select'[No], 'Department'[DepartmentId]), "1", ".35") & "'><rect x='357' y='" & FORMAT(y0 - 10, "0.0") & "' width='10' height='10' rx='3' fill='" & 'Department'[Color] & "'/><text x='375' y='" & FORMAT(y0, "0.0") & "' font-size='12' fill='#2F3640'>" & Department[Short Name] & "</text><text x='375' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='15' font-weight='600' fill='#2F3640'>" & FORMAT(DIVIDE([@v], tot), "0%") & "</text><text x='417' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='11' fill='#686D75'>" & FORMAT([@v], "#,0") & "</text></g>", "", 'Department'[DepartmentId], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='595' height='286' viewBox='0 0 595 286' font-family='Segoe UI, Arial, sans-serif'>" & ring & "<text x='185' y='139.5' text-anchor='middle' font-size='22' font-weight='600' fill='#2F3640'>" & FORMAT(tot, "#,0") & "</text><text x='185' y='160.5' text-anchor='middle' font-size='11.5' fill='#686D75'>Employees</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Net Change] =
+    VAR y = [Sel Year] RETURN CALCULATE([Hires Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) - CALCULATE([Leavers Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Month Hires] =
+    VAR y = [Sel Year] RETURN CALCULATE([Hires Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) + 0
+
+[Month Leavers] =
+    VAR y = [Sel Year] RETURN CALCULATE([Leavers Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) + 0
+
+[Net Change Color] =
+    IF([Net Change] >= 0, IF([Axis In Period], "#7FA08C", "#D9E3DD"), IF([Axis In Period], "#B5655F", "#E9D1CF"))
+
+[Net Change Label] =
+    IF([Axis In Period], FORMAT([Net Change], "+#,0;-#,0;0"), "")
+
+[Net Change Axis Max] =
+    VAR mx = MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Net Change]), 1) * 1.12 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Net Change Axis Min] =
+    VAR lo = MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Net Change]) VAR mx = [Net Change Axis Max] VAR st = MAX(ROUND(mx / 3, 0), 1) RETURN IF(lo >= 0, 0, FLOOR(lo * 1.25, -st))
+
+[Location Employees] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactLocation[Employees]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Location Bar] =
+    VAR x = [Location Employees] VAR mx = MAXX(ALL('Location'), [Location Employees]) * 1.04
+    VAR w = MAX(DIVIDE(x, mx) * 439, 3) VAR q = 0
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='595' height='51' viewBox='0 0 595 51' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(TRUE(), "1", ".3") & "'><text x='80' y='29.5' text-anchor='end' font-size='11.5' fill='#2F3640'>" & SELECTEDVALUE('Location'[Location]) & "</text><rect x='90' y='13.5' width='439' height='24' rx='5' fill='#F0EEE9'/><rect x='90' y='13.5' width='" & FORMAT(w, "0.0") & "' height='24' rx='5' fill='" & SELECTEDVALUE('Location'[Color]) & "'/>" & "<text x='" & FORMAT(90 + MAX(w, q) + 9, "0.0") & "' y='29.5' font-size='11.5' font-weight='600' fill='#2F3640'>" & FORMAT(x, "#,0") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+// ===== Attrition =====
+
+[Rolling All] =
+    VAR i = ([Sel Year] - 2021) * 12 + SELECTEDVALUE('Date'[MonthNo]) RETURN DIVIDE(CALCULATE([Leavers Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) + 0, CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) / 12)
+
+[Rolling Actual] =
+    IF(NOT [Axis Is Forecast], [Rolling All])
+
+[Rolling Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Rolling All])
+
+[Rolling Prior Year] =
+    VAR i = ([Sel Year] - 1 - 2021) * 12 + SELECTEDVALUE('Date'[MonthNo]) RETURN DIVIDE(CALCULATE([Leavers Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) + 0, CALCULATE([Headcount Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))) / 12)
+
+[Attrition Target] =
+    0.12
+
+[Attrition Target Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = 11, "Target 12%", "")
+
+[Rolling Axis Min] =
+    VAR lo = MIN(MIN(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Rolling All]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Rolling Prior Year])), 0.12) RETURN MAX(FLOOR(lo - 0.02, 0.01), 0)
+
+[Rolling Axis Max] =
+    VAR lo = [Rolling Axis Min] VAR mx = (MAX(MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Rolling All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Rolling Prior Year])), 0.12) - lo) * 1.1 RETURN lo + (VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1))
+
+[Dept Attrition] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] VAR n = e - s + 1
+    VAR T = CALCULATETABLE(VALUES('Date'[Date]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+    VAR l = CALCULATE(SUM(FactLeavers[Leavers]), REMOVEFILTERS('Date'), T) VAR a = CALCULATE(SUM(FactHeadcount[Headcount]), REMOVEFILTERS('Date'), T) / n
+    RETURN IF(a > 0, DIVIDE(l + 0, a) * 12 / n)
+
+[Dept Attrition PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month] VAR n = e - s + 1
+    VAR T = CALCULATETABLE(VALUES('Date'[Date]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+    VAR l = CALCULATE(SUM(FactLeavers[Leavers]), REMOVEFILTERS('Date'), T) VAR a = CALCULATE(SUM(FactHeadcount[Headcount]), REMOVEFILTERS('Date'), T) / n
+    RETURN IF(a > 0, DIVIDE(l + 0, a) * 12 / n)
+
+[Dept Attrition Bar] =
+    VAR x = [Dept Attrition] VAR p = [Dept Attrition PY] VAR mx = MAXX(ALL(Department), MAX([Dept Attrition], [Dept Attrition PY])) * 1.04
+    VAR w = MAX(DIVIDE(x, mx) * 473, 3) VAR q = DIVIDE(p, mx) * 473
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='623' height='44' viewBox='0 0 623 44' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF([Department On], "1", ".3") & "'><text x='82' y='26' text-anchor='end' font-size='11.5' fill='#2F3640'>" & SELECTEDVALUE(Department[Short Name]) & "</text><rect x='92' y='10' width='473' height='24' rx='5' fill='#F0EEE9'/><rect x='92' y='10' width='" & FORMAT(w, "0.0") & "' height='24' rx='5' fill='" & SELECTEDVALUE(Department[Color]) & "'/>" & "<rect x='" & FORMAT(91 + q, "0.0") & "' y='7' width='2' height='30' fill='#2F3640'/>" & "<text x='" & FORMAT(92 + MAX(w, q) + 9, "0.0") & "' y='26' font-size='11.5' font-weight='600' fill='#2F3640'>" & FORMAT(x, "0.0%") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Reason Donut Art] =
+    VAR T = ADDCOLUMNS(ALL('Reason'), "@v", COALESCE([Leavers], 0))
+    VAR tot = SUMX(T, [@v])
+    VAR ring = ""
+    VAR items = CONCATENATEX(T, VAR y0 = 27.5 + ('Reason'[ReasonId] - 1) * 41.4 RETURN "<g opacity='" & IF(TRUE(), "1", ".35") & "'><rect x='448' y='" & FORMAT(y0 - 10, "0.0") & "' width='10' height='10' rx='3' fill='" & 'Reason'[Color] & "'/><text x='466' y='" & FORMAT(y0, "0.0") & "' font-size='12' fill='#2F3640'>" & 'Reason'[Reason] & "</text><text x='466' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='15' font-weight='600' fill='#2F3640'>" & FORMAT(DIVIDE([@v], tot), "0%") & "</text><text x='508' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='11' fill='#686D75'>" & FORMAT([@v], "#,0") & "</text></g>", "", 'Reason'[ReasonId], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='787' height='274' viewBox='0 0 787 274' font-family='Segoe UI, Arial, sans-serif'>" & ring & "<text x='244' y='135' text-anchor='middle' font-size='22' font-weight='600' fill='#2F3640'>" & FORMAT(tot, "#,0") & "</text><text x='244' y='156' text-anchor='middle' font-size='11.5' fill='#686D75'>Leavers</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Band Attrition] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month] VAR n = e - s + 1
+    VAR T = CALCULATETABLE(VALUES('Date'[Date]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e)
+    VAR l = CALCULATE(SUM(FactTenure[LeaversWeighted]), REMOVEFILTERS('Date'), T) VAR a = CALCULATE(SUM(FactTenure[Employees]), REMOVEFILTERS('Date'), T) / n
+    RETURN IF(a > 0, DIVIDE(l + 0, a) * 12 / n)
+
+[Band Attrition Cell] =
+    VAR x = [Band Attrition] VAR t = MAX(0, MIN(1, (x - 0.04) / 0.30))
+    VAR rgb = "rgb(" & ROUND(238 + -159 * t, 0) & "," & ROUND(241 + -135 * t, 0) & "," & ROUND(243 + -112 * t, 0) & ")"
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='101' height='41' viewBox='0 0 101 41' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF([Department On], "1", ".25") & "'><rect width='101' height='41' rx='5' fill='" & rgb & "'/><text x='50.5' y='24.5' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & IF(t > 0.66, "#FFFFFF", "#2F3640") & "'>" & FORMAT(x, "0%") & "</text></g></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Heat Labels] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='88' height='266' viewBox='0 0 88 266' font-family='Segoe UI, Arial, sans-serif'>" & CONCATENATEX(ALL(Department), VAR c = Department[DepartmentId] RETURN "<text x='82' y='" & FORMAT(28.5 + (c - 1) * 43, "0.0") & "' text-anchor='end' font-size='11.5' fill='#686D75' opacity='" & IF(CONTAINS(VALUES('Department Select'[No]), 'Department Select'[No], c), "1", ".35") & "'>" & Department[Short Name] & "</text>", "", Department[DepartmentId], ASC) & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Hiring funnel =====
+
+[Stage Value] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SWITCH(k, 1, SUM(FactHiring[Applications]), 2, SUM(FactHiring[Screened]), 3, SUM(FactHiring[Interviewed]), 4, SUM(FactHiring[Offered]), 5, SUM(FactHiring[Accepted]), 6, SUM(FactHiring[Joined])), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Stage Previous] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) RETURN IF(k > 1, CALCULATE([Stage Value], REMOVEFILTERS('Funnel Stage'), 'Funnel Stage'[StageNo] = k - 1))
+
+[Stage Step %] =
+    DIVIDE([Stage Value], [Stage Previous])
+
+[Funnel Row] =
+    VAR k = SELECTEDVALUE('Funnel Stage'[StageNo]) VAR x = [Stage Value] VAR mx = CALCULATE([Stage Value], REMOVEFILTERS('Funnel Stage'), 'Funnel Stage'[StageNo] = 1)
+    VAR w = MAX(30, DIVIDE(x, mx) * 515) VAR t = FORMAT(x, "#,0") VAR fit = w > LEN(t) * 7.6 + 14
+    VAR c = SWITCH(k, 1, "#5B768F", 2, "#627E8E", 3, "#69878E", 4, "#718F8D", 5, "#78988D", 6, "#7FA08C")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='623' height='44' viewBox='0 0 623 44' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='88' y='26' text-anchor='end' font-size='11.5' fill='#2F3640'>" & SELECTEDVALUE('Funnel Stage'[Stage]) & "</text><rect x='" & FORMAT(355.5 - w / 2, "0.0") & "' y='3' width='" & FORMAT(w, "0.0") & "' height='38' rx='6' fill='" & c & "'/><text x='" & IF(fit, "355.5", FORMAT(355.5 + w / 2 + 8, "0.0")) & "' y='26.5' text-anchor='" & IF(fit, "middle", "start") & "' font-size='12' font-weight='600' fill='" & IF(fit, "#FFFFFF", "#2F3640") & "'>" & t & "</text><text x='613' y='26' text-anchor='end' font-size='10.5' fill='#686D75'>" & IF(k > 1, FORMAT([Stage Step %], "0%"), "") & "</text></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Open Roles] =
+    VAR y = [Sel Year] VAR s = [Sel Month] VAR e = [Sel Month]
+    RETURN IF(ISINSCOPE(Department[Department]), CALCULATE(SUM(FactHeadcount[OpenRoles]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE(SUM(FactHeadcount[OpenRoles]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Critical Roles] =
+    VAR y = [Sel Year] VAR s = [Sel Month] VAR e = [Sel Month]
+    RETURN IF(ISINSCOPE(Department[Department]), CALCULATE(SUM(FactHeadcount[CriticalRoles]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE(SUM(FactHeadcount[CriticalRoles]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Offers Out] =
+    VAR y = [Sel Year] VAR s = [Sel Month] VAR e = [Sel Month]
+    RETURN IF(ISINSCOPE(Department[Department]), CALCULATE(SUM(FactHeadcount[OffersOut]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE(SUM(FactHeadcount[OffersOut]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Dept Acceptance] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN IF(ISINSCOPE(Department[Department]), CALCULATE(DIVIDE([Accepted Base], [Offered Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE(DIVIDE([Accepted Base], [Offered Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Dept Acceptance Text] =
+    VAR x = [Dept Acceptance] RETURN IF(ISBLANK(x), "n/a", FORMAT(x, "0%"))
+
+[Dept Time to Hire] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN IF(ISINSCOPE(Department[Department]), CALCULATE(DIVIDE([Days Base], [Hires Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e), CALCULATE(DIVIDE([Days Base], [Hires Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))))
+
+[Department Name] =
+    VAR isRow = ISINSCOPE(Department[Department])
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='150' height='24' viewBox='0 0 150 24' font-family='Segoe UI, Arial, sans-serif'>" & IF(isRow, "<g opacity='" & IF([Department On], "1", ".35") & "'><circle cx='4' cy='10.5' r='4' fill='" & SELECTEDVALUE(Department[Color]) & "'/><text x='15' y='14.7' font-size='12.5' fill='#2F3640'>" & SELECTEDVALUE(Department[Department]) & "</text></g>", "<text x='0' y='14.7' font-size='12.5' font-weight='600' fill='#2F3640'>Total</text>") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Time to Hire Pill] =
+    VAR x = [Dept Time to Hire] VAR d = ROUND(x, 0) VAR isRow = ISINSCOPE(Department[Department])
+    VAR c = SWITCH(TRUE(), d <= 30, "#47806A", d <= 36, "#C9A262", "#B5655F") VAR i = SWITCH(TRUE(), d <= 30, "#47806A", d <= 36, "#83642F", "#B5655F")
+    VAR t = IF(ISBLANK(x), "n/a", FORMAT(d, "0") & " days")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='150' height='24' viewBox='0 0 150 24' font-family='Segoe UI, Arial, sans-serif'>" & IF(isRow && NOT ISBLANK(x), "<g opacity='" & IF([Department On], "1", ".35") & "'><rect x='94' y='0.5' width='56' height='20' rx='10' fill='" & c & "' fill-opacity='.17'/><text x='122' y='14.7' text-anchor='middle' font-size='11.5' font-weight='600' fill='" & i & "'>" & t & "</text></g>", "<text x='150' y='14.7' text-anchor='end' font-size='12.5' font-weight='" & IF(isRow, "400", "600") & "' fill='#2F3640'>" & t & "</text>") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Days All] =
+    VAR y = [Sel Year] VAR m = SELECTEDVALUE('Date'[MonthNo]) VAR i = (y - 2021) * 12 + m
+    RETURN COALESCE(DIVIDE(CALCULATE([Days Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))), CALCULATE([Hires Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))), DIVIDE(CALCULATE([Days Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))), CALCULATE([Hires Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))))
+
+[Days Actual] =
+    IF(NOT [Axis Is Forecast], [Days All])
+
+[Days Forecast] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Days All])
+
+[Days Prior Year] =
+    VAR y = [Sel Year] - 1 VAR m = SELECTEDVALUE('Date'[MonthNo]) VAR i = (y - 2021) * 12 + m
+    RETURN COALESCE(DIVIDE(CALCULATE([Days Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))), CALCULATE([Hires Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))), DIVIDE(CALCULATE([Days Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId]))), CALCULATE([Hires Base], REMOVEFILTERS('Date'), 'Date'[MonthIndex] <= i, 'Date'[MonthIndex] > i - 12, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))))
+
+[Days Target] =
+    30
+
+[Days Target Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = 11, "Target 30 days", "")
+
+[Days Axis Min] =
+    VAR lo = MIN(MIN(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Days All]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Days Prior Year])), 30) RETURN MAX(FLOOR(lo - 3, 1), 0)
+
+[Days Axis Max] =
+    VAR lo = [Days Axis Min] VAR mx = (MAX(MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Days All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Days Prior Year])), 30) - lo) * 1.1 RETURN lo + (VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1))
+
+// ===== Diversity and tenure =====
+
+[Women Share] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE(DIVIDE(SUM(FactHeadcount[Women]), [Headcount Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e)
+
+[Women] =
+    IF([Department On], [Women Share])
+
+[Men] =
+    IF([Department On], 1 - [Women Share])
+
+[Women Other] =
+    IF(NOT [Department On], [Women Share])
+
+[Men Other] =
+    IF(NOT [Department On], 1 - [Women Share])
+
+[Age Employees] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactAge[Employees]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Age Donut Art] =
+    VAR T = ADDCOLUMNS(ALL('Age Band'), "@v", COALESCE([Age Employees], 0))
+    VAR tot = SUMX(T, [@v])
+    VAR ring = ""
+    VAR items = CONCATENATEX(T, VAR y0 = 43.5 + ('Age Band'[AgeBandId] - 1) * 46 RETURN "<g opacity='" & IF(TRUE(), "1", ".35") & "'><rect x='382' y='" & FORMAT(y0 - 10, "0.0") & "' width='10' height='10' rx='3' fill='" & 'Age Band'[Color] & "'/><text x='400' y='" & FORMAT(y0, "0.0") & "' font-size='12' fill='#2F3640'>" & 'Age Band'[Age Band] & "</text><text x='400' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='15' font-weight='600' fill='#2F3640'>" & FORMAT(DIVIDE([@v], tot), "0%") & "</text><text x='442' y='" & FORMAT(y0 + 18, "0.0") & "' font-size='11' fill='#686D75'>" & FORMAT([@v], "#,0") & "</text></g>", "", 'Age Band'[AgeBandId], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='638' height='286' viewBox='0 0 638 286' font-family='Segoe UI, Arial, sans-serif'>" & ring & "<text x='198' y='139.5' text-anchor='middle' font-size='22' font-weight='600' fill='#2F3640'>" & FORMAT(tot, "#,0") & "</text><text x='198' y='160.5' text-anchor='middle' font-size='11.5' fill='#686D75'>Employees</text>" & items & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Tenure Employees] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactTenure[Employees]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Department Select'[No]), Department[DepartmentId])))
+
+[Tenure Share] =
+    DIVIDE([Tenure Employees], CALCULATE([Tenure Employees], REMOVEFILTERS('Tenure Band')))
+
+[Tenure Color] =
+    SELECTEDVALUE('Tenure Band'[Color])
+
+[Tenure Label] =
+    FORMAT([Tenure Employees], "#,0")
+
+[Tenure Axis Max] =
+    VAR mx = MAXX(ALL('Tenure Band'), [Tenure Employees]) * 1.12 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Leadership Women] =
+    VAR y = [Sel Year] RETURN CALCULATE(MAX(FactLeadership[WomenShare]), FactLeadership[Year] = y)
+
+[Leadership Target] =
+    VAR y = [Sel Year] RETURN CALCULATE(MAX(FactLeadership[TargetShare]), FactLeadership[Year] = y)
+
+[Leadership Bar] =
+    VAR x = [Leadership Women] VAR t = [Leadership Target] VAR mx = MAXX(ALL('Leadership Level'), MAX([Leadership Women], [Leadership Target])) * 1.08
+    VAR w = MAX(3, DIVIDE(x, mx) * 436) VAR q = DIVIDE(t, mx) * 436 VAR a = DIVIDE(x, t) VAR c = SWITCH(TRUE(), a >= 1, "#47806A", a >= 0.9, "#C9A262", "#B5655F") VAR i = SWITCH(TRUE(), a >= 1, "#47806A", a >= 0.9, "#83642F", "#B5655F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='638' height='64' viewBox='0 0 638 64' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='100' y='36' text-anchor='end' font-size='11.5' fill='#2F3640'>" & SELECTEDVALUE('Leadership Level'[Level]) & "</text><rect x='110' y='19' width='" & FORMAT(q, "0.0") & "' height='26' rx='4' fill='#F0EEE9'/><rect x='110' y='26' width='" & FORMAT(w, "0.0") & "' height='12' rx='3' fill='" & c & "'/><rect x='" & FORMAT(109 + q, "0.0") & "' y='17' width='2.2' height='30' fill='#2F3640'/><text x='554' y='36' font-size='11.5' font-weight='600' fill='" & i & "'>" & FORMAT(x, "0%") & " of " & FORMAT(t, "0%") & "</text></svg>"
+    RETURN IF(NOT ISBLANK(x), "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23"))
+
+[Rolling Forecast Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='55' height='251' viewBox='0 0 55 251' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='55' height='251' fill='#F4F2EC'/><text x='49' y='14' text-anchor='end' font-size='10.5' fill='#686D75'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Days Forecast Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='105' height='245' viewBox='0 0 105 245' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='105' height='245' fill='#F4F2EC'/><text x='99' y='14' text-anchor='end' font-size='10.5' fill='#686D75'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Header Line] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='800' height='10' viewBox='0 0 800 10' font-family='Segoe UI, Arial, sans-serif'>" & "<rect y='5' width='800' height='1' fill='#E6E3DD'/></svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Label Ink] =
+    "#2F3640"
