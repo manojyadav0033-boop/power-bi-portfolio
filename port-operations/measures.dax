@@ -1,0 +1,514 @@
+// Port Operations: 121 DAX measures, grouped by display folder
+
+// ===== Selection =====
+
+[Sel Year] =
+    SELECTEDVALUE('Year Select'[Year], 2026)
+
+[Prev Year] =
+    [Sel Year] - 1
+
+[Sel Month] =
+    SELECTEDVALUE('Month Select'[MonthNo], 11)
+
+[Sel Period] =
+    SELECTEDVALUE('Period'[Period], "YTD")
+
+[Start Month] =
+    VAR m = [Sel Month] RETURN SWITCH([Sel Period], "MTD", m, "QTD", INT((m - 1) / 3) * 3 + 1, 1)
+
+[Axis In Period] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN m >= [Start Month] && m <= [Sel Month]
+
+[Axis Is Forecast] =
+    [Sel Year] = 2026 && SELECTEDVALUE('Date'[MonthNo]) = 12
+
+[Period Label] =
+    VAR s = [Start Month] VAR e = [Sel Month] VAR y = [Sel Year]
+    VAR rng = IF(s = e, "", FORMAT(DATE(y, s, 1), "mmm") & " to ") & FORMAT(DATE(y, e, 1), "mmm") & " " & y & IF(y = 2026 && e = 12, " (forecast)", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='420' height='20' viewBox='0 0 420 20' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='14.5' font-size='13' fill='#687087' xml:space='preserve'><tspan font-weight='600' fill='#2B3142'>" & rng & "</tspan>  ·  Sample data</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Base =====
+
+[TEU Base] =
+    SUM(FactPort[TEU])
+
+[Target Base] =
+    SUM(FactPort[Target])
+
+[Calls Base] =
+    SUM(FactPort[Calls])
+
+[Delay Base] =
+    SUM(FactDelay[Hours])
+
+[Berth Base] =
+    DIVIDE(SUM(FactBerth[BerthHours]), SUM(FactBerth[Calls]))
+
+[Crane Base] =
+    DIVIDE(SUM(FactPort[CraneSum]), SUM(FactPort[Calls]))
+
+[Yard Base] =
+    DIVIDE(SUM(FactPort[YardUsed]), SUM(FactPort[YardCapacity]))
+
+// ===== KPI =====
+
+[Throughput] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([TEU Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Vessel Calls] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Calls Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Berth Time] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Berth Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Crane Productivity] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Crane Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Delay Hours] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Delay Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Throughput PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([TEU Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Vessel Calls PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Calls Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Berth Time PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Berth Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Crane Productivity PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Crane Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Delay Hours PY] =
+    VAR y = [Sel Year] - 1 VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Delay Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Throughput Target] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE([Target Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Yard Utilisation] =
+    VAR y = [Sel Year] VAR e = [Sel Month]
+    RETURN CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Subject] =
+    IF(COUNTROWS(VALUES('Terminal Select'[No])) = 1, SELECTEDVALUE('Terminal Select'[Terminal]), "The port")
+
+// ===== KPI column (SVG) =====
+
+[KPI 1] =
+    VAR g = ROUND((DIVIDE([Throughput], [Throughput Target]) - 1) * 100, 1) VAR a = DIVIDE([Throughput], [Throughput Target]) VAR ok = g >= 0
+    VAR rc = SWITCH(TRUE(), ROUND(a, 3) >= 1, "#A3CDBB", a >= 0.95, "#E3C78F", "#E8AC9F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='148' viewBox='0 0 260 148' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='24' y='36' font-size='13' fill='#C2C8D8'>Throughput</text><text x='24' y='73' font-size='28' font-weight='600' fill='#FFFFFF'>" & (VAR z = [Throughput] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='13' font-weight='400' fill='#C2C8D8'>TEU</tspan></text><text x='24' y='99' font-size='12.5' font-weight='600' fill='" & IF(ok, "#A3CDBB", "#E8AC9F") & "'>" & FORMAT(ABS(g), "0.0") & "% " & IF(g >= 0, "above", "below") & " target" & "</text><text x='24' y='119' font-size='12' fill='#C2C8D8'>" & "Target " & (VAR z = [Throughput Target] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & " TEU" & "</text><g transform='translate(208 54)' fill='none'><circle r='24' stroke='#4F5975' stroke-width='5'/><circle r='24' stroke='" & rc & "' stroke-width='5' stroke-linecap='round' stroke-dasharray='" & FORMAT(MAX(MIN(a, 1), 0.01) * 150.8, "0.0") & " 200' transform='rotate(-90)'/><g transform='translate(-10.8 -10.8) scale(.9)' stroke='#FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z'/><path d='M3 7.5l9 4.5 9-4.5M12 12v9'/></g></g><path d='M24 147.5H236' stroke='#4F5975'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[KPI 2] =
+    VAR g = ROUND((DIVIDE([Vessel Calls], [Vessel Calls PY]) - 1) * 100, 1) VAR a = DIVIDE([Vessel Calls], [Vessel Calls PY]) VAR ok = g >= 0
+    VAR rc = SWITCH(TRUE(), ROUND(a, 3) >= 1, "#A3CDBB", a >= 0.95, "#E3C78F", "#E8AC9F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='148' viewBox='0 0 260 148' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='24' y='36' font-size='13' fill='#C2C8D8'>Vessel calls</text><text x='24' y='73' font-size='28' font-weight='600' fill='#FFFFFF'>" & FORMAT([Vessel Calls], "#,0") & "<tspan dx='5' font-size='13' font-weight='400' fill='#C2C8D8'></tspan></text><text x='24' y='99' font-size='12.5' font-weight='600' fill='" & IF(ok, "#A3CDBB", "#E8AC9F") & "'>" & FORMAT(ABS(g), "0.0") & "% " & IF(g >= 0, "more", "fewer") & " than last year" & "</text><text x='24' y='119' font-size='12' fill='#C2C8D8'>" & "Last year " & FORMAT([Vessel Calls PY], "#,0") & "</text><g transform='translate(208 54)' fill='none'><circle r='24' stroke='#4F5975' stroke-width='5'/><circle r='24' stroke='" & rc & "' stroke-width='5' stroke-linecap='round' stroke-dasharray='" & FORMAT(MAX(MIN(a, 1), 0.01) * 150.8, "0.0") & " 200' transform='rotate(-90)'/><g transform='translate(-10.8 -10.8) scale(.9)' stroke='#FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g><path d='M24 147.5H236' stroke='#4F5975'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[KPI 3] =
+    VAR g = ROUND([Berth Time] - [Berth Time PY], 1) VAR a = DIVIDE(22, [Berth Time]) VAR ok = g <= 0
+    VAR rc = SWITCH(TRUE(), ROUND(a, 3) >= 1, "#A3CDBB", a >= 0.95, "#E3C78F", "#E8AC9F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='148' viewBox='0 0 260 148' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='24' y='36' font-size='13' fill='#C2C8D8'>Average berth time</text><text x='24' y='73' font-size='28' font-weight='600' fill='#FFFFFF'>" & FORMAT([Berth Time], "0.0") & "<tspan dx='5' font-size='13' font-weight='400' fill='#C2C8D8'>hrs</tspan></text><text x='24' y='99' font-size='12.5' font-weight='600' fill='" & IF(ok, "#A3CDBB", "#E8AC9F") & "'>" & FORMAT(ABS(g), "0.0") & " hrs " & IF(g <= 0, "faster", "slower") & " than last year" & "</text><text x='24' y='119' font-size='12' fill='#C2C8D8'>" & "Target 22 hrs" & "</text><g transform='translate(208 54)' fill='none'><circle r='24' stroke='#4F5975' stroke-width='5'/><circle r='24' stroke='" & rc & "' stroke-width='5' stroke-linecap='round' stroke-dasharray='" & FORMAT(MAX(MIN(a, 1), 0.01) * 150.8, "0.0") & " 200' transform='rotate(-90)'/><g transform='translate(-10.8 -10.8) scale(.9)' stroke='#FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3.2 2'/></g></g><path d='M24 147.5H236' stroke='#4F5975'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[KPI 4] =
+    VAR g = ROUND((DIVIDE([Crane Productivity], [Crane Productivity PY]) - 1) * 100, 1) VAR a = DIVIDE([Crane Productivity], [Crane Productivity PY]) VAR ok = g >= 0
+    VAR rc = SWITCH(TRUE(), ROUND(a, 3) >= 1, "#A3CDBB", a >= 0.95, "#E3C78F", "#E8AC9F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='148' viewBox='0 0 260 148' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='24' y='36' font-size='13' fill='#C2C8D8'>Crane productivity</text><text x='24' y='73' font-size='28' font-weight='600' fill='#FFFFFF'>" & FORMAT([Crane Productivity], "0.0") & "<tspan dx='5' font-size='13' font-weight='400' fill='#C2C8D8'>moves/hr</tspan></text><text x='24' y='99' font-size='12.5' font-weight='600' fill='" & IF(ok, "#A3CDBB", "#E8AC9F") & "'>" & FORMAT(ABS(g), "0.0") & "% " & IF(g >= 0, "higher", "lower") & " than last year" & "</text><text x='24' y='119' font-size='12' fill='#C2C8D8'>" & "Last year " & FORMAT([Crane Productivity PY], "0.0") & "</text><g transform='translate(208 54)' fill='none'><circle r='24' stroke='#4F5975' stroke-width='5'/><circle r='24' stroke='" & rc & "' stroke-width='5' stroke-linecap='round' stroke-dasharray='" & FORMAT(MAX(MIN(a, 1), 0.01) * 150.8, "0.0") & " 200' transform='rotate(-90)'/><g transform='translate(-10.8 -10.8) scale(.9)' stroke='#FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M7 21V4M4.5 21h5M4 7.5h16M7 4l13 3.5M17 7.5V13M15 13h4v3.5h-4z'/></g></g><path d='M24 147.5H236' stroke='#4F5975'/></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[KPI 5] =
+    VAR g = ROUND([Yard Utilisation] * 100, 1) VAR a = [Yard Utilisation] VAR ok = g <= 80
+    VAR rc = SWITCH(TRUE(), g <= 80, "#A3CDBB", g <= 85, "#E3C78F", "#E8AC9F")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='148' viewBox='0 0 260 148' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='24' y='36' font-size='13' fill='#C2C8D8'>Yard utilisation</text><text x='24' y='73' font-size='28' font-weight='600' fill='#FFFFFF'>" & FORMAT([Yard Utilisation] * 100, "0") & "<tspan dx='5' font-size='13' font-weight='400' fill='#C2C8D8'>%</tspan></text><text x='24' y='99' font-size='12.5' font-weight='600' fill='" & IF(ok, "#A3CDBB", "#E3C78F") & "'>" & SWITCH(TRUE(), g <= 80, "Healthy level", g <= 85, "Close to the alert level", "Above the alert level") & "</text><text x='24' y='119' font-size='12' fill='#C2C8D8'>" & "Alert at 85%, end of month" & "</text><g transform='translate(208 54)' fill='none'><circle r='24' stroke='#4F5975' stroke-width='5'/><circle r='24' stroke='" & rc & "' stroke-width='5' stroke-linecap='round' stroke-dasharray='" & FORMAT(MAX(MIN(a, 1), 0.01) * 150.8, "0.0") & " 200' transform='rotate(-90)'/><g transform='translate(-10.8 -10.8) scale(.9)' stroke='#FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='13' width='8' height='6' rx='1'/><rect x='13' y='13' width='8' height='6' rx='1'/><rect x='8' y='5' width='8' height='6' rx='1'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Headlines (SVG) =====
+
+[Headline 1] =
+    VAR g = ROUND((DIVIDE([Throughput], [Throughput Target]) - 1) * 100, 1) VAR k = ROUND((DIVIDE([Throughput], [Throughput PY]) - 1) * 100, 1)
+    VAR t = [Subject] & " handled " & (VAR z = [Throughput] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & " TEU, " & FORMAT(ABS(g), "0.0") & "% " & IF(g >= 0, "above", "below") & " target and " & FORMAT(ABS(k), "0.0") & "% " & IF(k >= 0, "more", "less") & " than last year."
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='30' viewBox='0 0 1000 30' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='20' font-size='15.5' font-weight='600' fill='#2B3142'>" & t & "</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Headline 2] =
+    VAR k = ROUND((DIVIDE([Throughput], [Throughput PY]) - 1) * 100, 1) VAR s = [Start Month] VAR e = [Sel Month] VAR hi = TOPN(1, FILTER(ALL('Date'[MonthNo], 'Date'[Month]), 'Date'[MonthNo] >= s && 'Date'[MonthNo] <= e), [Growth All], DESC, 'Date'[MonthNo], ASC)
+    VAR t = [Subject] & IF(k >= 0, " grew ", " fell ") & FORMAT(ABS(k), "0.0") & "% on last year." & IF(e > s, " The strongest month was " & FORMAT(DATE(2026, MAXX(hi, 'Date'[MonthNo]), 1), "mmmm") & " at " & FORMAT(MAXX(hi, [Growth All]), "+0.0%;-0.0%") & ".", "")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='30' viewBox='0 0 1000 30' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='20' font-size='15.5' font-weight='600' fill='#2B3142'>" & t & "</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Headline 3] =
+    VAR g = ROUND([Berth Time] - 22, 1) VAR hi = TOPN(1, ALL('Day'), [Berth Time], DESC, 'Day'[DayNo], ASC)
+    VAR t = "Ships spent " & FORMAT([Berth Time], "0.0") & " hours at berth on average, " & IF(g = 0, "right on", FORMAT(ABS(g), "0.0") & IF(g > 0, " above", " below")) & " the 22-hour target. " & MAXX(hi, 'Day'[Day Name]) & " is the slowest day."
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='30' viewBox='0 0 1000 30' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='20' font-size='15.5' font-weight='600' fill='#2B3142'>" & t & "</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Headline 4] =
+    VAR x = [Delay Hours] VAR hi = TOPN(1, ALL(Cause), [Delay Hours], DESC, Cause[CauseId], ASC)
+    VAR t = "Vessels lost " & FORMAT(x, "#,0") & " hours to delays. " & MAXX(hi, Cause[Cause]) & " caused the most, " & FORMAT(DIVIDE(MAXX(hi, [Delay Hours]), x), "0%") & " of the total."
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='30' viewBox='0 0 1000 30' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='20' font-size='15.5' font-weight='600' fill='#2B3142'>" & t & "</text></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Overview =====
+
+[Terminal Card 1] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 1)
+    VAR P = CALCULATETABLE(ROW("@t", [TEU Base], "@g", [Target Base], "@b", [Berth Base], "@c", [Crane Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, R)
+    VAR yu = CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, R) VAR g = ROUND((DIVIDE(MAXX(P, [@t]), MAXX(P, [@g])) - 1) * 100, 1)
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 1) VAR one = live && COUNTROWS(VALUES('Terminal Select'[No])) < 5
+    VAR p1 = SWITCH(TRUE(), g >= 0, "#E0EDE8", g >= -3, "#F6ECD9", "#F5E1DE") VAR i1 = SWITCH(TRUE(), g >= 0, "#4B8270", g >= -3, "#85642B", "#B25E58")
+    VAR iy = SWITCH(TRUE(), ROUND(yu, 3) <= 0.8, "#2B3142", ROUND(yu, 3) <= 0.85, "#85642B", "#B25E58")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='440' height='138' viewBox='0 0 440 138' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(live, "1", ".4") & "'><text x='68' y='33' font-size='13.5' font-weight='600' fill='#2B3142'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='68' y='69' font-size='25' font-weight='600' fill='#2B3142'>" & (VAR z = MAXX(P, [@t]) RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='12.5' font-weight='400' fill='#687087'>TEU</tspan></text><rect x='308' y='44' width='114' height='28' rx='8' fill='" & p1 & "'/><text x='365' y='62.5' text-anchor='middle' font-size='12.5' font-weight='600' fill='" & i1 & "'>" & FORMAT(g, "+0.0;-0.0;0.0") & "% vs target</text><path d='M18 88.5H422' stroke='#E4E7EE'/>
+    <g font-size='12' fill='#687087'><text x='18' y='116'>Berth <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@b]), "0.0") & " hrs</tspan></text><text x='220' y='116' text-anchor='middle'>Crane <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@c]), "0.0") & " moves/hr</tspan></text><text x='422' y='116' text-anchor='end'>Yard <tspan dx='3' font-size='13.5' font-weight='600' fill='" & iy & "'>" & FORMAT(yu, "0%") & "</tspan></text></g></g>" & IF(one, "<rect x='1' y='1' width='438' height='136' rx='9' fill='none' stroke='#6B7AA1' stroke-width='2'/>", "") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Icon 1] =
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 1) VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 1)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42' font-family='Segoe UI, Arial, sans-serif'>" & "<rect width='42' height='42' fill='#FFFFFF'/><g opacity='" & IF(live, "1", ".4") & "'><rect width='42' height='42' rx='10' fill='" & MAXX(R, Terminal[Tint]) & "'/><g transform='translate(9 9)' fill='none' stroke='" & MAXX(R, Terminal[Color]) & "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Card 2] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 2)
+    VAR P = CALCULATETABLE(ROW("@t", [TEU Base], "@g", [Target Base], "@b", [Berth Base], "@c", [Crane Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, R)
+    VAR yu = CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, R) VAR g = ROUND((DIVIDE(MAXX(P, [@t]), MAXX(P, [@g])) - 1) * 100, 1)
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 2) VAR one = live && COUNTROWS(VALUES('Terminal Select'[No])) < 5
+    VAR p1 = SWITCH(TRUE(), g >= 0, "#E0EDE8", g >= -3, "#F6ECD9", "#F5E1DE") VAR i1 = SWITCH(TRUE(), g >= 0, "#4B8270", g >= -3, "#85642B", "#B25E58")
+    VAR iy = SWITCH(TRUE(), ROUND(yu, 3) <= 0.8, "#2B3142", ROUND(yu, 3) <= 0.85, "#85642B", "#B25E58")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='440' height='138' viewBox='0 0 440 138' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(live, "1", ".4") & "'><text x='68' y='33' font-size='13.5' font-weight='600' fill='#2B3142'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='68' y='69' font-size='25' font-weight='600' fill='#2B3142'>" & (VAR z = MAXX(P, [@t]) RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='12.5' font-weight='400' fill='#687087'>TEU</tspan></text><rect x='308' y='44' width='114' height='28' rx='8' fill='" & p1 & "'/><text x='365' y='62.5' text-anchor='middle' font-size='12.5' font-weight='600' fill='" & i1 & "'>" & FORMAT(g, "+0.0;-0.0;0.0") & "% vs target</text><path d='M18 88.5H422' stroke='#E4E7EE'/>
+    <g font-size='12' fill='#687087'><text x='18' y='116'>Berth <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@b]), "0.0") & " hrs</tspan></text><text x='220' y='116' text-anchor='middle'>Crane <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@c]), "0.0") & " moves/hr</tspan></text><text x='422' y='116' text-anchor='end'>Yard <tspan dx='3' font-size='13.5' font-weight='600' fill='" & iy & "'>" & FORMAT(yu, "0%") & "</tspan></text></g></g>" & IF(one, "<rect x='1' y='1' width='438' height='136' rx='9' fill='none' stroke='#6B7AA1' stroke-width='2'/>", "") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Icon 2] =
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 2) VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 2)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42' font-family='Segoe UI, Arial, sans-serif'>" & "<rect width='42' height='42' fill='#FFFFFF'/><g opacity='" & IF(live, "1", ".4") & "'><rect width='42' height='42' rx='10' fill='" & MAXX(R, Terminal[Tint]) & "'/><g transform='translate(9 9)' fill='none' stroke='" & MAXX(R, Terminal[Color]) & "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Card 3] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 3)
+    VAR P = CALCULATETABLE(ROW("@t", [TEU Base], "@g", [Target Base], "@b", [Berth Base], "@c", [Crane Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, R)
+    VAR yu = CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, R) VAR g = ROUND((DIVIDE(MAXX(P, [@t]), MAXX(P, [@g])) - 1) * 100, 1)
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 3) VAR one = live && COUNTROWS(VALUES('Terminal Select'[No])) < 5
+    VAR p1 = SWITCH(TRUE(), g >= 0, "#E0EDE8", g >= -3, "#F6ECD9", "#F5E1DE") VAR i1 = SWITCH(TRUE(), g >= 0, "#4B8270", g >= -3, "#85642B", "#B25E58")
+    VAR iy = SWITCH(TRUE(), ROUND(yu, 3) <= 0.8, "#2B3142", ROUND(yu, 3) <= 0.85, "#85642B", "#B25E58")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='440' height='138' viewBox='0 0 440 138' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(live, "1", ".4") & "'><text x='68' y='33' font-size='13.5' font-weight='600' fill='#2B3142'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='68' y='69' font-size='25' font-weight='600' fill='#2B3142'>" & (VAR z = MAXX(P, [@t]) RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='12.5' font-weight='400' fill='#687087'>TEU</tspan></text><rect x='308' y='44' width='114' height='28' rx='8' fill='" & p1 & "'/><text x='365' y='62.5' text-anchor='middle' font-size='12.5' font-weight='600' fill='" & i1 & "'>" & FORMAT(g, "+0.0;-0.0;0.0") & "% vs target</text><path d='M18 88.5H422' stroke='#E4E7EE'/>
+    <g font-size='12' fill='#687087'><text x='18' y='116'>Berth <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@b]), "0.0") & " hrs</tspan></text><text x='220' y='116' text-anchor='middle'>Crane <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@c]), "0.0") & " moves/hr</tspan></text><text x='422' y='116' text-anchor='end'>Yard <tspan dx='3' font-size='13.5' font-weight='600' fill='" & iy & "'>" & FORMAT(yu, "0%") & "</tspan></text></g></g>" & IF(one, "<rect x='1' y='1' width='438' height='136' rx='9' fill='none' stroke='#6B7AA1' stroke-width='2'/>", "") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Icon 3] =
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 3) VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 3)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42' font-family='Segoe UI, Arial, sans-serif'>" & "<rect width='42' height='42' fill='#FFFFFF'/><g opacity='" & IF(live, "1", ".4") & "'><rect width='42' height='42' rx='10' fill='" & MAXX(R, Terminal[Tint]) & "'/><g transform='translate(9 9)' fill='none' stroke='" & MAXX(R, Terminal[Color]) & "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Card 4] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 4)
+    VAR P = CALCULATETABLE(ROW("@t", [TEU Base], "@g", [Target Base], "@b", [Berth Base], "@c", [Crane Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, R)
+    VAR yu = CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, R) VAR g = ROUND((DIVIDE(MAXX(P, [@t]), MAXX(P, [@g])) - 1) * 100, 1)
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 4) VAR one = live && COUNTROWS(VALUES('Terminal Select'[No])) < 5
+    VAR p1 = SWITCH(TRUE(), g >= 0, "#E0EDE8", g >= -3, "#F6ECD9", "#F5E1DE") VAR i1 = SWITCH(TRUE(), g >= 0, "#4B8270", g >= -3, "#85642B", "#B25E58")
+    VAR iy = SWITCH(TRUE(), ROUND(yu, 3) <= 0.8, "#2B3142", ROUND(yu, 3) <= 0.85, "#85642B", "#B25E58")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='440' height='138' viewBox='0 0 440 138' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(live, "1", ".4") & "'><text x='68' y='33' font-size='13.5' font-weight='600' fill='#2B3142'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='68' y='69' font-size='25' font-weight='600' fill='#2B3142'>" & (VAR z = MAXX(P, [@t]) RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='12.5' font-weight='400' fill='#687087'>TEU</tspan></text><rect x='308' y='44' width='114' height='28' rx='8' fill='" & p1 & "'/><text x='365' y='62.5' text-anchor='middle' font-size='12.5' font-weight='600' fill='" & i1 & "'>" & FORMAT(g, "+0.0;-0.0;0.0") & "% vs target</text><path d='M18 88.5H422' stroke='#E4E7EE'/>
+    <g font-size='12' fill='#687087'><text x='18' y='116'>Berth <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@b]), "0.0") & " hrs</tspan></text><text x='220' y='116' text-anchor='middle'>Crane <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@c]), "0.0") & " moves/hr</tspan></text><text x='422' y='116' text-anchor='end'>Yard <tspan dx='3' font-size='13.5' font-weight='600' fill='" & iy & "'>" & FORMAT(yu, "0%") & "</tspan></text></g></g>" & IF(one, "<rect x='1' y='1' width='438' height='136' rx='9' fill='none' stroke='#6B7AA1' stroke-width='2'/>", "") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Icon 4] =
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 4) VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 4)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42' font-family='Segoe UI, Arial, sans-serif'>" & "<rect width='42' height='42' fill='#FFFFFF'/><g opacity='" & IF(live, "1", ".4") & "'><rect width='42' height='42' rx='10' fill='" & MAXX(R, Terminal[Tint]) & "'/><g transform='translate(9 9)' fill='none' stroke='" & MAXX(R, Terminal[Color]) & "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Card 5] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 5)
+    VAR P = CALCULATETABLE(ROW("@t", [TEU Base], "@g", [Target Base], "@b", [Berth Base], "@c", [Crane Base]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, R)
+    VAR yu = CALCULATE([Yard Base], REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] = e, R) VAR g = ROUND((DIVIDE(MAXX(P, [@t]), MAXX(P, [@g])) - 1) * 100, 1)
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 5) VAR one = live && COUNTROWS(VALUES('Terminal Select'[No])) < 5
+    VAR p1 = SWITCH(TRUE(), g >= 0, "#E0EDE8", g >= -3, "#F6ECD9", "#F5E1DE") VAR i1 = SWITCH(TRUE(), g >= 0, "#4B8270", g >= -3, "#85642B", "#B25E58")
+    VAR iy = SWITCH(TRUE(), ROUND(yu, 3) <= 0.8, "#2B3142", ROUND(yu, 3) <= 0.85, "#85642B", "#B25E58")
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='440' height='138' viewBox='0 0 440 138' font-family='Segoe UI, Arial, sans-serif'>" & "<g opacity='" & IF(live, "1", ".4") & "'><text x='68' y='33' font-size='13.5' font-weight='600' fill='#2B3142'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='68' y='69' font-size='25' font-weight='600' fill='#2B3142'>" & (VAR z = MAXX(P, [@t]) RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "<tspan dx='5' font-size='12.5' font-weight='400' fill='#687087'>TEU</tspan></text><rect x='308' y='44' width='114' height='28' rx='8' fill='" & p1 & "'/><text x='365' y='62.5' text-anchor='middle' font-size='12.5' font-weight='600' fill='" & i1 & "'>" & FORMAT(g, "+0.0;-0.0;0.0") & "% vs target</text><path d='M18 88.5H422' stroke='#E4E7EE'/>
+    <g font-size='12' fill='#687087'><text x='18' y='116'>Berth <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@b]), "0.0") & " hrs</tspan></text><text x='220' y='116' text-anchor='middle'>Crane <tspan dx='3' font-size='13.5' font-weight='600' fill='#2B3142'>" & FORMAT(MAXX(P, [@c]), "0.0") & " moves/hr</tspan></text><text x='422' y='116' text-anchor='end'>Yard <tspan dx='3' font-size='13.5' font-weight='600' fill='" & iy & "'>" & FORMAT(yu, "0%") & "</tspan></text></g></g>" & IF(one, "<rect x='1' y='1' width='438' height='136' rx='9' fill='none' stroke='#6B7AA1' stroke-width='2'/>", "") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Icon 5] =
+    VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], 5) VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = 5)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' viewBox='0 0 42 42' font-family='Segoe UI, Arial, sans-serif'>" & "<rect width='42' height='42' fill='#FFFFFF'/><g opacity='" & IF(live, "1", ".4") & "'><rect width='42' height='42' rx='10' fill='" & MAXX(R, Terminal[Tint]) & "'/><g transform='translate(9 9)' fill='none' stroke='" & MAXX(R, Terminal[Color]) & "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 15l2 5h14l2-5-9-3z'/><path d='M12 12V4M8 8h8'/></g></g></svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Month TEU] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[TEU In Period] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Month TEU])
+
+[TEU Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Month TEU])
+
+[TEU Forecast] =
+    IF([Axis Is Forecast], [Month TEU])
+
+[TEU Prior Year] =
+    VAR y = [Sel Year] - 1 RETURN CALCULATE([TEU Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[TEU Target Line] =
+    VAR y = [Sel Year] RETURN CALCULATE([Target Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[TEU Top] =
+    MAX(MAX([Month TEU], [TEU Target Line]), [TEU Prior Year])
+
+[TEU Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = [Sel Month], (VAR z = [Month TEU] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))), "")
+
+[TEU Axis Max] =
+    VAR mx = MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [TEU Top]) * 1.08 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Cargo TEU] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactCargo[TEU]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Cargo Stack] =
+    VAR T = ADDCOLUMNS(ALL(Cargo), "@x", [Cargo TEU]) VAR tot = SUMX(T, [@x])
+    VAR Q = ADDCOLUMNS(T, "@y", VAR k = Cargo[CargoId] RETURN DIVIDE(SUMX(FILTER(T, Cargo[CargoId] < k), [@x]), tot) * 296, "@h", DIVIDE([@x], tot) * 296)
+    VAR rw = CONCATENATEX(Q, VAR hh = [@h] - 4 VAR c = [@y] + hh / 2 RETURN "<rect x='0' y='" & FORMAT([@y], "0.0") & "' width='128' height='" & FORMAT(hh, "0.0") & "' rx='4' fill='" & Cargo[Color] & "'/><path d='M" & CONCATENATEX(GENERATESERIES(1, 9, 1), FORMAT([Value] * 12.8, "0.0") & " " & FORMAT([@y] + 5, "0.0") & "v" & FORMAT(hh - 10, "0.0"), "M", [Value], ASC) & "' stroke='#FFFFFF' stroke-opacity='.32' stroke-width='2.5'/><path d='M136 " & FORMAT(c, "0.0") & "H152' stroke='#C3C9D6' stroke-width='1.5'/><text x='160' y='" & FORMAT(c - 3, "0.0") & "' font-size='12.5' fill='#687087'>" & Cargo[Cargo] & "</text><text x='160' y='" & FORMAT(c + 15, "0.0") & "' font-size='15' font-weight='600' fill='#2B3142'>" & FORMAT(DIVIDE([@x], tot), "0%") & "<tspan dx='8' font-size='12' font-weight='400' fill='#687087'>" & (VAR z = [@x] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "</tspan></text>", "", Cargo[CargoId], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='369' height='300' viewBox='0 0 369 300' font-family='Segoe UI, Arial, sans-serif'>" & rw & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Cause Bars] =
+    VAR T = ADDCOLUMNS(ALL(Cause), "@x", [Delay Hours]) VAR mx = MAXX(T, [@x]) VAR R = ADDCOLUMNS(T, "@r", RANKX(T, [@x] - Cause[CauseId] / 1000, , DESC, Dense))
+    VAR rw = CONCATENATEX(R, VAR y = ([@r] - 1) * 50.5 RETURN "<text x='0' y='" & FORMAT(y + 16, "0.0") & "' font-size='13' fill='#2B3142'>" & Cause[Cause] & "</text><text x='369' y='" & FORMAT(y + 16, "0.0") & "' text-anchor='end' font-size='13' font-weight='600' fill='#2B3142'>" & FORMAT([@x], "#,0") & "<tspan dx='4' font-size='12' font-weight='400' fill='#687087'>hrs</tspan></text><rect x='0' y='" & FORMAT(y + 25, "0.0") & "' width='369' height='9' rx='4.5' fill='#EEF0F4'/><rect x='0' y='" & FORMAT(y + 25, "0.0") & "' width='" & FORMAT(MAX(DIVIDE([@x], mx) * 350, 9), "0.0") & "' height='9' rx='4.5' fill='" & IF([@r] = 1, "#CF9384", "#A9B3CB") & "'/>", "", [@r], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='369' height='300' viewBox='0 0 369 300' font-family='Segoe UI, Arial, sans-serif'>" & rw & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Throughput trends =====
+
+[North All] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, Terminal[TerminalId] = 1, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[North Actual] =
+    IF(NOT [Axis Is Forecast], [North All])
+
+[North Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [North All])
+
+[South All] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, Terminal[TerminalId] = 2, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[South Actual] =
+    IF(NOT [Axis Is Forecast], [South All])
+
+[South Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [South All])
+
+[East All] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, Terminal[TerminalId] = 3, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[East Actual] =
+    IF(NOT [Axis Is Forecast], [East All])
+
+[East Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [East All])
+
+[West All] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, Terminal[TerminalId] = 4, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[West Actual] =
+    IF(NOT [Axis Is Forecast], [West All])
+
+[West Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [West All])
+
+[Central All] =
+    VAR y = [Sel Year] RETURN CALCULATE([TEU Base], 'Date'[Year] = y, Terminal[TerminalId] = 5, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Central Actual] =
+    IF(NOT [Axis Is Forecast], [Central All])
+
+[Central Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Central All])
+
+[Terminal Axis Max] =
+    VAR mx = MAXX(CROSSJOIN(ALL('Date'[MonthNo], 'Date'[Month]), ALL(Terminal)), [Month TEU]) * 1.06 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Trend Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='94' height='272' viewBox='0 0 94 272' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='94' height='272' fill='#F4F5F9'/><text x='88' y='14' text-anchor='end' font-size='10.5' fill='#687087'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Service TEU] =
+    VAR y = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    RETURN CALCULATE(SUM(FactService[TEU]), REMOVEFILTERS('Date'), 'Date'[Year] = y, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Service Bars] =
+    VAR T = ADDCOLUMNS(ALL('Service Line'), "@x", [Service TEU]) VAR mx = MAXX(T, [@x]) VAR tot = SUMX(T, [@x]) VAR R = ADDCOLUMNS(T, "@r", RANKX(T, [@x] - 'Service Line'[ServiceId] / 1000, , DESC, Dense))
+    VAR rw = CONCATENATEX(R, VAR y = ([@r] - 1) * 53 VAR wd = DIVIDE([@x], mx) * 236 RETURN "<text x='0' y='" & y + 29 & "' font-size='13' fill='#2B3142'>" & 'Service Line'[Service] & "</text><rect x='148' y='" & y + 10 & "' width='236' height='28' rx='6' fill='#EEF0F4'/><rect x='148' y='" & y + 10 & "' width='" & FORMAT(wd, "0.0") & "' height='28' rx='6' fill='#86AFA2'/><text x='158' y='" & y + 28.5 & "' font-size='12.5' font-weight='600' fill='#2B3142'>" & FORMAT(DIVIDE([@x], tot), "0%") & "</text><text x='484' y='" & y + 29 & "' text-anchor='end' font-size='13.5' font-weight='600' fill='#2B3142'>" & (VAR z = [@x] RETURN SWITCH(TRUE(), z >= 999500, FORMAT(z / 1000000, "0.00") & "M", z >= 9999.5, FORMAT(z / 1000, "0.0") & "K", FORMAT(z, "#,0"))) & "</text>", "", [@r], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='484' height='322' viewBox='0 0 484 322' font-family='Segoe UI, Arial, sans-serif'>" & rw & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Growth All] =
+    DIVIDE([Month TEU], [TEU Prior Year]) - 1
+
+[Growth] =
+    IF(NOT [Axis Is Forecast], [Growth All])
+
+[Growth Color] =
+    VAR g = [Growth] VAR p = [Axis In Period] RETURN IF(g >= 0, IF(p, "#86AFA2", "#D5E3DE"), IF(p, "#CF9384", "#EED9D4"))
+
+[Growth Label] =
+    FORMAT([Growth], "+0.0%;-0.0%;0.0%")
+
+[Label Ink] =
+    "#2B3142"
+
+[Growth Axis Max] =
+    CEILING(MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Growth]), 0.02) * 1.15, 0.05)
+
+[Growth Axis Min] =
+    VAR lo = MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Growth]) RETURN IF(lo < 0, FLOOR(lo * 1.15, -0.05), 0)
+
+// ===== Berth and productivity =====
+
+[Berth Heatmap] =
+    VAR yr = [Sel Year] VAR s = [Start Month] VAR e = [Sel Month]
+    VAR T = ADDCOLUMNS(CROSSJOIN(SELECTCOLUMNS(ALL(Terminal), "@w", Terminal[TerminalId]), ALL('Day')), "@a", VAR k = [@w] VAR d = 'Day'[DayNo] RETURN CALCULATE([Berth Base], REMOVEFILTERS('Date'), 'Date'[Year] = yr, 'Date'[MonthNo] >= s, 'Date'[MonthNo] <= e, Terminal[TerminalId] = k, 'Day'[DayNo] = d))
+    VAR lo = MINX(T, [@a]) VAR hi = MAXX(T, [@a])
+    VAR sq = CONCATENATEX(T, VAR x = 78 + ('Day'[DayNo] - 1) * 93 VAR y = ([@w] - 1) * 57 VAR k = DIVIDE([@a] - lo, hi - lo) VAR live = CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], [@w])
+    VAR rgb = "rgb(" & ROUND(237 + -146 * k, 0) & "," & ROUND(239 + -133 * k, 0) & "," & ROUND(245 + -97 * k, 0) & ")"
+    RETURN "<g opacity='" & IF(live, "1", ".25") & "'><rect x='" & x & "' y='" & y & "' width='88' height='51' rx='6' fill='" & rgb & "'/><text x='" & x + 44 & "' y='" & y + 30.5 & "' text-anchor='middle' font-size='13' font-weight='600' fill='" & IF(k > 0.72, "#FFFFFF", "#2B3142") & "'>" & FORMAT([@a], "0.0") & "</text></g>", "", [@w], ASC, 'Day'[DayNo], ASC)
+    VAR labs = CONCATENATEX(ALL(Terminal), "<text x='0' y='" & (Terminal[TerminalId] - 1) * 57 + 30.5 & "' font-size='13' fill='#2B3142' opacity='" & IF(CONTAINS(VALUES('Terminal Select'[No]), 'Terminal Select'[No], Terminal[TerminalId]), "1", ".35") & "'>" & Terminal[Short Name] & "</text>", "", Terminal[TerminalId], ASC)
+    VAR days = CONCATENATEX(ALL('Day'), "<text x='" & 122 + ('Day'[DayNo] - 1) * 93 & "' y='301' text-anchor='middle' font-size='12.5' fill='#687087'>" & 'Day'[Day] & "</text>", "", 'Day'[DayNo], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='724' height='308' viewBox='0 0 724 308' font-family='Segoe UI, Arial, sans-serif'>" & labs & sq & days & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Terminal Color] =
+    MAX(Terminal[Color])
+
+[Scatter X Min] =
+    FLOOR(MIN(CALCULATE(MINX(ALL(Terminal), [Berth Time]), REMOVEFILTERS('Terminal Select')), 22) - 1.2, 1)
+
+[Scatter X Max] =
+    CEILING(MAX(CALCULATE(MAXX(ALL(Terminal), [Berth Time]), REMOVEFILTERS('Terminal Select')), 22) + 1.2, 1)
+
+[Scatter Y Min] =
+    FLOOR(CALCULATE(MINX(ALL(Terminal), [Crane Productivity]), REMOVEFILTERS('Terminal Select')) - 1, 1)
+
+[Scatter Y Max] =
+    CEILING(CALCULATE(MAXX(ALL(Terminal), [Crane Productivity]), REMOVEFILTERS('Terminal Select')) + 0.8, 1)
+
+[Berth All] =
+    VAR y = [Sel Year] RETURN CALCULATE([Berth Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Berth Actual] =
+    IF(NOT [Axis Is Forecast], [Berth All])
+
+[Berth Outlook] =
+    VAR m = SELECTEDVALUE('Date'[MonthNo]) RETURN IF([Sel Year] = 2026 && m >= 11, [Berth All])
+
+[Berth Prior Year] =
+    VAR y = [Sel Year] - 1 RETURN CALCULATE([Berth Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Berth Target] =
+    22
+
+[Berth Target Label] =
+    IF(SELECTEDVALUE('Date'[MonthNo]) = 2, "Target 22 hrs", "")
+
+[Berth Axis Min] =
+    FLOOR(MIN(MIN(MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Berth All]), MINX(ALL('Date'[MonthNo], 'Date'[Month]), [Berth Prior Year])), 22) - 0.6, 1)
+
+[Berth Axis Max] =
+    CEILING(MAX(MAX(MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Berth All]), MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Berth Prior Year])), 22) + 0.4, 1)
+
+[Berth Band] =
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='54' height='287' viewBox='0 0 54 287' font-family='Segoe UI, Arial, sans-serif'>" & IF([Sel Year] = 2026, "<rect width='54' height='287' fill='#F4F5F9'/><text x='48' y='14' text-anchor='end' font-size='10.5' fill='#687087'>Forecast</text>", "") & "</svg>" RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+// ===== Delays =====
+
+[Cause Profile] =
+    VAR T = ADDCOLUMNS(ALL(Cause), "@x", [Delay Hours], "@p", [Delay Hours PY]) VAR tot = SUMX(T, [@x]) VAR pt = SUMX(T, [@p]) VAR mx = MAXX(T, [@x]) VAR g = ROUND((DIVIDE(tot, pt) - 1) * 100, 1)
+    VAR R = ADDCOLUMNS(T, "@r", RANKX(T, [@x] - Cause[CauseId] / 1000, , DESC, Dense))
+    VAR rw = CONCATENATEX(R, VAR y = 98 + ([@r] - 1) * 99 VAR k = ROUND((DIVIDE([@x], [@p]) - 1) * 100, 0) RETURN "<path d='M0 " & y + 0.5 & "H344' stroke='#E4E7EE'/><rect x='0' y='" & y + 18 & "' width='12' height='12' rx='3' fill='" & Cause[Color] & "'/><text x='21' y='" & y + 29 & "' font-size='13.5' fill='#2B3142'>" & Cause[Cause] & "</text><text x='344' y='" & y + 30 & "' text-anchor='end' font-size='17' font-weight='600' fill='#2B3142'>" & FORMAT(DIVIDE([@x], tot), "0%") & "</text><rect x='0' y='" & y + 43 & "' width='344' height='10' rx='5' fill='#EEF0F4'/><rect x='0' y='" & y + 43 & "' width='" & FORMAT(MAX(DIVIDE([@x], mx) * 344, 10), "0.0") & "' height='10' rx='5' fill='" & Cause[Color] & "'/><text x='0' y='" & y + 76 & "' font-size='12.5' fill='#687087'>" & FORMAT([@x], "#,0") & " hrs</text><text x='344' y='" & y + 76 & "' text-anchor='end' font-size='12.5' font-weight='600' fill='" & IF(k <= 0, "#4B8270", "#B25E58") & "'>" & FORMAT(k, "+0;-0;0") & "%<tspan dx='4' font-weight='400' fill='#687087'>vs last year</tspan></text>", "", [@r], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='344' height='692' viewBox='0 0 344 692' font-family='Segoe UI, Arial, sans-serif'>" & "<text x='0' y='38' font-size='32' font-weight='600' fill='#2B3142'>" & FORMAT(tot, "#,0") & "<tspan dx='7' font-size='13.5' font-weight='400' fill='#687087'>vessel hours lost</tspan></text><text x='0' y='68' font-size='12.5' font-weight='600' fill='" & IF(g <= 0, "#4B8270", "#B25E58") & "'>" & FORMAT(ABS(g), "0.0") & "% " & IF(g <= 0, "fewer", "more") & "<tspan dx='4' font-weight='400' fill='#687087'>than last year</tspan></text>" & rw & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
+
+[Congestion Hours All] =
+    VAR y = [Sel Year] RETURN CALCULATE(CALCULATE([Delay Base], Cause[CauseId] = 1), 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Congestion Hours] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Congestion Hours All])
+
+[Congestion Hours Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Congestion Hours All])
+
+[Crane Hours All] =
+    VAR y = [Sel Year] RETURN CALCULATE(CALCULATE([Delay Base], Cause[CauseId] = 2), 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Crane Hours] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Crane Hours All])
+
+[Crane Hours Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Crane Hours All])
+
+[Weather Hours All] =
+    VAR y = [Sel Year] RETURN CALCULATE(CALCULATE([Delay Base], Cause[CauseId] = 3), 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Weather Hours] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Weather Hours All])
+
+[Weather Hours Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Weather Hours All])
+
+[Late Arrival Hours All] =
+    VAR y = [Sel Year] RETURN CALCULATE(CALCULATE([Delay Base], Cause[CauseId] = 4), 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Late Arrival Hours] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Late Arrival Hours All])
+
+[Late Arrival Hours Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Late Arrival Hours All])
+
+[Other Hours All] =
+    VAR y = [Sel Year] RETURN CALCULATE(CALCULATE([Delay Base], Cause[CauseId] >= 5), 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Other Hours] =
+    IF([Axis In Period] && NOT [Axis Is Forecast], [Other Hours All])
+
+[Other Hours Outside] =
+    IF(NOT [Axis In Period] && NOT [Axis Is Forecast], [Other Hours All])
+
+[Delay Month] =
+    VAR y = [Sel Year] RETURN CALCULATE([Delay Base], 'Date'[Year] = y, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+
+[Delay Forecast] =
+    IF([Axis Is Forecast], [Delay Month])
+
+[Delay Label] =
+    IF([Axis In Period], FORMAT([Delay Month], "#,0"), "")
+
+[Delay Axis Max] =
+    VAR mx = MAXX(ALL('Date'[MonthNo], 'Date'[Month]), [Delay Month]) * 1.08 VAR raw = MAX(mx, 0.0001) / 4 VAR p = POWER(10, FLOOR(LOG10(raw), 1)) VAR st = p * SWITCH(TRUE(), raw <= p, 1, raw <= 2 * p, 2, raw <= 2.5 * p, 2.5, raw <= 5 * p, 5, 10) RETURN IF(mx > 0, CEILING(mx, st), 1)
+
+[Vessel List] =
+    VAR y0 = [Sel Year] VAR e = [Sel Month]
+    VAR L = CALCULATETABLE(FactVessel, REMOVEFILTERS('Date'), 'Date'[Year] = y0, 'Date'[MonthNo] = e, KEEPFILTERS(TREATAS(VALUES('Terminal Select'[No]), Terminal[TerminalId])))
+    VAR K = ADDCOLUMNS(L, "@s", FactVessel[OverPlan] * 1000 + FactVessel[BerthHours] + DAY(FactVessel[Arrived]) / 100 + FactVessel[TerminalId] / 10000 + LEN(FactVessel[Vessel]) / 1000000)
+    VAR Q = TOPN(7, K, [@s], DESC, FactVessel[Vessel], ASC)
+    VAR U = ADDCOLUMNS(Q, "@r", VAR a = [@s] VAR b = FactVessel[Vessel] RETURN COUNTROWS(FILTER(Q, [@s] > a || ([@s] = a && FactVessel[Vessel] <= b))))
+    VAR hd = "<text x='0' y='14' text-anchor='start'>Vessel</text>" & "<text x='190' y='14' text-anchor='start'>Terminal</text>" & "<text x='404' y='14' text-anchor='start'>Arrived</text>" & "<text x='576' y='14' text-anchor='end'>Berth hours</text>" & "<text x='694' y='14' text-anchor='end'>Over plan</text>" & "<text x='718' y='14' text-anchor='start'>Main cause</text>"
+    VAR rw = CONCATENATEX(U, VAR y = 25 + ([@r] - 1) * 43 VAR o = FactVessel[OverPlan] VAR tid = FactVessel[TerminalId] VAR cid = FactVessel[CauseId] VAR R = FILTER(ALL(Terminal), Terminal[TerminalId] = tid)
+    VAR p = SWITCH(TRUE(), o < 12, "#E0EDE8", o < 24, "#F6ECD9", "#F5E1DE") VAR i = SWITCH(TRUE(), o < 12, "#4B8270", o < 24, "#85642B", "#B25E58")
+    RETURN "<path d='M0 " & y + 0.5 & "H848' stroke='#E4E7EE'/><g font-size='13' fill='#2B3142'><text x='0' y='" & y + 27 & "' font-weight='600'>" & FactVessel[Vessel] & "</text><circle cx='195' cy='" & y + 22.5 & "' r='5' fill='" & MAXX(R, Terminal[Color]) & "'/><text x='208' y='" & y + 27 & "'>" & MAXX(R, Terminal[Terminal]) & "</text><text x='404' y='" & y + 27 & "'>" & FORMAT(FactVessel[Arrived], "d mmm yyyy") & "</text><text x='576' y='" & y + 27 & "' text-anchor='end'>" & FactVessel[BerthHours] & "</text><rect x='628' y='" & y + 9 & "' width='66' height='26' rx='7' fill='" & p & "'/><text x='661' y='" & y + 26.5 & "' text-anchor='middle' font-weight='600' fill='" & i & "'>+" & o & " hrs</text><text x='718' y='" & y + 27 & "'>" & MAXX(FILTER(ALL(Cause), Cause[CauseId] = cid), Cause[Cause]) & "</text></g>", "", [@r], ASC)
+    VAR v = "<svg xmlns='http://www.w3.org/2000/svg' width='848' height='328' viewBox='0 0 848 328' font-family='Segoe UI, Arial, sans-serif'>" & IF(COUNTROWS(L) > 0, "<g font-size='11.5' font-weight='600' fill='#687087'>" & hd & "</g>" & rw, "<text x='424' y='160' text-anchor='middle' font-size='13' fill='#687087'>Forecast month, no vessel delays recorded yet</text>") & "</svg>"
+    RETURN "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(v, "%", "%25"), "#", "%23")
